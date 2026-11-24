@@ -499,12 +499,13 @@ Recommended unique constraint:
 
 ## `bookings`
 
-Represents the confirmed work arrangement after the customer selects a worker.
+Stores booking requests and the confirmed work arrangement after a customer selects a worker.
 
 | Column         | Type        | Constraints |
 | -------------- | ----------- | ----------- |
 | id             | UUID        | PK          |
-| job_id         | UUID        | UNIQUE, FK  |
+| job_id         | UUID        | NULL, FK    |
+| customer_id    | UUID        | FK          |
 | worker_id      | UUID        | FK          |
 | scheduled_date | DATE        | NOT NULL    |
 | start_time     | TIME        | NULL        |
@@ -524,7 +525,7 @@ COMPLETED
 CANCELLED
 ```
 
-Only one confirmed booking can exist for a job.
+At most one non-cancelled booking request can exist for each job and worker pair. A job can have requests for multiple workers while those requests are pending; once one is confirmed, the remaining pending requests are cancelled.
 
 ---
 

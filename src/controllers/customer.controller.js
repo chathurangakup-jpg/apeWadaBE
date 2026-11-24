@@ -7,6 +7,7 @@ const {
   removeJob,
   listJobRequests,
   createBookingRequest,
+  listCustomerBookingRequests,
   cancelCustomerBooking,
   createWorkerReview,
 } = require("../services/customer.services");
@@ -147,6 +148,15 @@ const postBookingRequest = async (req, res) => {
   }
 };
 
+const getBookingRequests = async (req, res) => {
+  try {
+    const requests = await listCustomerBookingRequests(req.user.sub);
+    return res.status(200).json({ success: true, data: { requests } });
+  } catch (error) {
+    return handleJobError(error, res, "Failed to load booking requests");
+  }
+};
+
 const cancelCustomerBookingRequest = async (req, res) => {
   try {
     const bookingId = validateBookingId(req.params.bookingId);
@@ -245,6 +255,7 @@ module.exports = {
   deleteJob,
   getJobRequests,
   postBookingRequest,
+  getBookingRequests,
   cancelCustomerBookingRequest,
   postWorkerReview,
 };

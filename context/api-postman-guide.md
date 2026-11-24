@@ -167,7 +167,8 @@ All routes require authentication. `GET /api/customer/getAllJobs` and `GET /api/
 | PATCH  | `/api/customer/jobs/:id`                   | Update an owned pending job                                 |
 | DELETE | `/api/customer/jobs/:id`                   | Remove an owned pending job                                 |
 | GET    | `/api/customer/jobs/:id/requests`          | List quotations for an owned job                            |
-| POST   | `/api/customer/bookings`                   | Request a booking with a worker, optionally linked to a job |
+| POST   | `/api/customer/bookings`                   | Request a booking with a worker; one active request per worker/job |
+| GET    | `/api/customer/bookings`                   | List booking requests created by the authenticated customer |
 | PATCH  | `/api/customer/bookings/:bookingId/cancel` | Cancel a confirmed/in-progress booking with a reason        |
 | POST   | `/api/customer/bookings/:bookingId/review` | Review the worker after a linked job is completed           |
 
@@ -184,6 +185,9 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | GET    | `/api/worker/getAllWorkers`               | List active, approved workers with profile details        |
 | GET    | `/api/worker/getWorkerById/:workerId`     | Get one active, approved worker with full profile details |
 | POST   | `/api/worker/jobs/:jobId/requests`        | Submit a quotation for an OPEN job                        |
+| GET    | `/api/worker/jobs/:jobId/requests`        | Get the authenticated worker's quotation for a job       |
+| PATCH  | `/api/worker/jobs/:jobId/requests`        | Update the worker's pending quotation for an OPEN job    |
+| DELETE | `/api/worker/jobs/:jobId/requests`        | Withdraw the worker's pending quotation                  |
 | GET    | `/api/worker/booking-requests`            | List booking requests sent to the worker                  |
 | PATCH  | `/api/worker/bookings/:bookingId/respond` | Accept or reject a pending booking request                |
 | PATCH  | `/api/worker/bookings/:bookingId/status`  | Move a confirmed booking to IN_PROGRESS or COMPLETED      |
@@ -449,9 +453,34 @@ The customer receives a `NEW_JOB_REQUEST` notification. To list quotations, use 
 
 **GET** `{{baseUrl}}/api/customer/jobs/{{jobId}}/requests`
 
+The worker can also retrieve their own quotation for the job using `workerToken`. Both list endpoints exclude requests withdrawn by the worker:
+
+**GET** `{{baseUrl}}/api/worker/jobs/{{jobId}}/requests`
+
+The response uses the same `data.requests` shape as the customer endpoint, but only includes the authenticated worker's request. The array is empty if that worker has not submitted a quotation for the job.
+
+Update the worker's pending quotation with `PATCH` using `workerToken` and the same body as the submit request:
+
+**PATCH** `{{baseUrl}}/api/worker/jobs/{{jobId}}/requests`
+
+```json
+{
+  "proposedBudget": 16500,
+  "message": "I can repair the pipe and replace the connector.",
+  "proposedDate": "2026-11-16"
+}
+```
+
+Withdraw the worker's pending quotation with `DELETE`:
+
+**DELETE** `{{baseUrl}}/api/worker/jobs/{{jobId}}/requests`
+
+The API marks it `WITHDRAWN` rather than physically removing the record. Withdrawn requests are omitted from both the worker and customer quotation lists, and the worker can resubmit later. Only pending quotations for jobs still `OPEN` can be edited or withdrawn; selected or otherwise inactive requests cannot be changed.
+
 ### 3.10 Customer Requests a Booking
 
 Use `customerToken` and `workerId`.
+For a job-linked request, the customer can request different workers for the same job, but only one active request per worker. The same worker can be requested again after declining. Once a worker accepts, other pending requests for that job are cancelled.
 
 **POST** `{{baseUrl}}/api/customer/bookings`
 
@@ -465,7 +494,13 @@ Use `customerToken` and `workerId`.
 }
 ```
 
-For a direct booking request without a job, omit `jobId`. For a job-linked request, the selected worker must have a pending quotation for that open job. Save `data.booking.id` as `bookingId`.
+Use `customerToken` to list the customer's booking requests and see whether each worker accepted or declined:
+
+**GET** `{{baseUrl}}/api/customer/bookings`
+
+The response contains the customer's requests in `data.requests`, including booking status, worker details, job title (when job-linked), and scheduled date/time. Pending requests are listed first; declined requests have status `CANCELLED`.
+
+For a direct booking request without a job, omit `jobId`; only one active direct request per customer and worker is allowed. For a job-linked request, the worker must have a pending quotation for the job. The job may be `OPEN` or already have another worker's pending booking request. Save `data.booking.id` as `bookingId`.
 
 Direct booking request body (no `jobId`):
 

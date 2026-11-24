@@ -199,6 +199,138 @@ const submitJobRequest = async (workerId, jobId, payload) => {
   return { error: "REQUEST_NOT_CREATED" };
 };
 
+const getJobRequestsForWorker = async (workerId, jobId) => {
+  const result = await pool.query(
+    `
+      SELECT jr.id, jr.job_id AS "jobId", jr.worker_id AS "workerId",
+        u.name AS "workerName", u.avatar_path AS "workerAvatarPath",
+        wp.bio AS "workerBio", wp.experience_years AS "experienceYears",
+        wp.average_rating AS "averageRating", wp.review_count AS "reviewCount",
+        jr.proposed_budget AS "proposedBudget", jr.message,
+        jr.proposed_date AS "proposedDate", jr.status,
+        jr.created_at AS "createdAt", jr.updated_at AS "updatedAt"
+      FROM job_requests jr
+      JOIN users u ON u.id = jr.worker_id
+      JOIN worker_profiles wp ON wp.user_id = jr.worker_id
+      WHERE jr.job_id = $1 AND jr.worker_id = $2
+        AND jr.status <> 'WITHDRAWN'
+    `,
+    [jobId, workerId],
+  );
+  return result.rows;
+};
+
+const updateJobRequest = async (workerId, jobId, payload) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const jobResult = await client.query(
+      `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`,
+      [jobId],
+    );
+    if (jobResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return { error: "JOB_NOT_FOUND" };
+    }
+    if (jobResult.rows[0].status !== "OPEN") {
+      await client.query("ROLLBACK");
+      return { error: "JOB_NOT_OPEN" };
+    }
+
+    const result = await client.query(
+      `
+        UPDATE job_requests
+        SET proposed_budget = $3, message = $4, proposed_date = $5,
+          updated_at = NOW()
+        WHERE job_id = $1 AND worker_id = $2 AND status = 'PENDING'
+        RETURNING id, job_id AS "jobId", worker_id AS "workerId",
+          proposed_budget AS "proposedBudget", message,
+          proposed_date AS "proposedDate", status,
+          created_at AS "createdAt", updated_at AS "updatedAt"
+      `,
+      [
+        jobId,
+        workerId,
+        payload.proposedBudget,
+        payload.message,
+        payload.proposedDate,
+      ],
+    );
+    if (result.rowCount === 0) {
+      const existingResult = await client.query(
+        `SELECT status FROM job_requests WHERE job_id = $1 AND worker_id = $2`,
+        [jobId, workerId],
+      );
+      await client.query("ROLLBACK");
+      return {
+        error: existingResult.rowCount
+          ? "REQUEST_NOT_EDITABLE"
+          : "REQUEST_NOT_FOUND",
+      };
+    }
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+const withdrawJobRequest = async (workerId, jobId) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const jobResult = await client.query(
+      `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`,
+      [jobId],
+    );
+    if (jobResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return { error: "JOB_NOT_FOUND" };
+    }
+    if (jobResult.rows[0].status !== "OPEN") {
+      await client.query("ROLLBACK");
+      return { error: "JOB_NOT_OPEN" };
+    }
+
+    const result = await client.query(
+      `
+        UPDATE job_requests
+        SET status = 'WITHDRAWN', updated_at = NOW()
+        WHERE job_id = $1 AND worker_id = $2 AND status = 'PENDING'
+        RETURNING id, job_id AS "jobId", worker_id AS "workerId",
+          proposed_budget AS "proposedBudget", message,
+          proposed_date AS "proposedDate", status,
+          created_at AS "createdAt", updated_at AS "updatedAt"
+      `,
+      [jobId, workerId],
+    );
+    if (result.rowCount === 0) {
+      const existingResult = await client.query(
+        `SELECT status FROM job_requests WHERE job_id = $1 AND worker_id = $2`,
+        [jobId, workerId],
+      );
+      await client.query("ROLLBACK");
+      return {
+        error: existingResult.rowCount
+          ? "REQUEST_NOT_EDITABLE"
+          : "REQUEST_NOT_FOUND",
+      };
+    }
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 const getBookingRequestsForWorker = async (workerId) => {
   const result = await pool.query(
     `
@@ -301,6 +433,25 @@ const respondToBookingRequest = async (workerId, bookingId, payload) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const initialBookingResult = await client.query(
+      `SELECT job_id FROM bookings WHERE id = $1 AND worker_id = $2`,
+      [bookingId, workerId],
+    );
+    const initialBooking = initialBookingResult.rows[0];
+    if (!initialBooking) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    let jobStatus;
+    if (initialBooking.job_id) {
+      const jobResult = await client.query(
+        `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`,
+        [initialBooking.job_id],
+      );
+      jobStatus = jobResult.rows[0]?.status;
+    }
+
     const bookingResult = await client.query(
       `SELECT id, job_id, status, scheduled_date, start_time, end_time FROM bookings WHERE id = $1 AND worker_id = $2 FOR UPDATE`,
       [bookingId, workerId],
@@ -318,6 +469,12 @@ const respondToBookingRequest = async (workerId, bookingId, payload) => {
 
     let result;
     if (payload.decision === "ACCEPT") {
+      if (booking.job_id && jobStatus !== "WORKER_SELECTED") {
+        const error = new Error("Another worker has already been selected");
+        error.code = "BOOKING_NOT_PENDING";
+        throw error;
+      }
+
       const scheduledDate = payload.scheduledDate || booking.scheduled_date;
       const startTime = payload.startTime ?? booking.start_time;
       const endTime = payload.endTime ?? booking.end_time;
@@ -412,8 +569,25 @@ const respondToBookingRequest = async (workerId, bookingId, payload) => {
       );
       if (booking.job_id) {
         await client.query(
-          `UPDATE jobs SET status = 'SCHEDULED', updated_at = NOW() WHERE id = $1 AND status = 'WORKER_SELECTED'`,
+          `UPDATE jobs SET status = 'SCHEDULED', updated_at = NOW() WHERE id = $1`,
           [booking.job_id],
+        );
+        await client.query(
+          `
+            UPDATE bookings
+            SET status = 'CANCELLED', updated_at = NOW()
+            WHERE job_id = $1 AND id <> $2 AND status = 'PENDING_CONFIRMATION'
+          `,
+          [booking.job_id, bookingId],
+        );
+        await client.query(
+          `
+            UPDATE job_requests
+            SET status = 'REJECTED', updated_at = NOW()
+            WHERE job_id = $1 AND worker_id <> $2
+              AND status IN ('PENDING', 'SELECTED')
+          `,
+          [booking.job_id, workerId],
         );
       }
       await client.query(
@@ -439,12 +613,24 @@ const respondToBookingRequest = async (workerId, bookingId, payload) => {
       );
       if (booking.job_id) {
         await client.query(
-          `UPDATE jobs SET status = 'OPEN', updated_at = NOW() WHERE id = $1 AND status = 'WORKER_SELECTED'`,
-          [booking.job_id],
+          `
+            UPDATE job_requests
+            SET status = 'PENDING', updated_at = NOW()
+            WHERE job_id = $1 AND worker_id = $2 AND status = 'SELECTED'
+          `,
+          [booking.job_id, workerId],
         );
         await client.query(
-          `UPDATE job_requests SET status = 'REJECTED', updated_at = NOW() WHERE job_id = $1 AND worker_id = $2 AND status = 'SELECTED'`,
-          [booking.job_id, workerId],
+          `
+            UPDATE jobs
+            SET status = 'OPEN', updated_at = NOW()
+            WHERE id = $1 AND status = 'WORKER_SELECTED'
+              AND NOT EXISTS (
+                SELECT 1 FROM bookings
+                WHERE job_id = $1 AND status = 'PENDING_CONFIRMATION'
+              )
+          `,
+          [booking.job_id],
         );
       }
     }
@@ -595,6 +781,9 @@ module.exports = {
   getAllWorkers,
   getWorkerById,
   submitJobRequest,
+  getJobRequestsForWorker,
+  updateJobRequest,
+  withdrawJobRequest,
   getBookingRequestsForWorker,
   respondToBookingRequest,
   listWorkerAvailability,

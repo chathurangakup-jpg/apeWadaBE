@@ -4,6 +4,9 @@ const {
   getAllWorkers,
   getWorkerById,
   postJobRequest,
+  getJobRequests,
+  patchJobRequest,
+  deleteJobRequest,
   getBookingRequests,
   patchBookingRequest,
   getAvailability,
@@ -30,6 +33,9 @@ router.get("/getAllWorkers", getAllWorkers);
 router.get("/getWorkerById/:workerId", getWorkerById);
 router.use(requireWorker);
 router.post("/jobs/:jobId/requests", postJobRequest);
+router.get("/jobs/:jobId/requests", getJobRequests);
+router.patch("/jobs/:jobId/requests", patchJobRequest);
+router.delete("/jobs/:jobId/requests", deleteJobRequest);
 router.get("/booking-requests", getBookingRequests);
 router.patch("/bookings/:bookingId/respond", patchBookingRequest);
 router.patch("/bookings/:bookingId/status", patchBookingWorkStatus);

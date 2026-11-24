@@ -2,6 +2,9 @@ const {
   getAllWorkers: listAllWorkers,
   getWorkerById: findWorkerById,
   submitJobRequest,
+  getJobRequestsForWorker,
+  updateJobRequest,
+  withdrawJobRequest,
   getBookingRequestsForWorker,
   respondToBookingRequest,
   listWorkerAvailability,
@@ -78,6 +81,71 @@ const postJobRequest = async (req, res) => {
     });
   } catch (error) {
     return handleWorkerError(error, res, "Failed to submit job request");
+  }
+};
+
+const getJobRequests = async (req, res) => {
+  try {
+    const jobId = validateJobId(req.params.jobId);
+    const requests = await getJobRequestsForWorker(req.user.sub, jobId);
+    return res.status(200).json({ success: true, data: { requests } });
+  } catch (error) {
+    return handleWorkerError(error, res, "Failed to load job requests");
+  }
+};
+
+const patchJobRequest = async (req, res) => {
+  try {
+    const jobId = validateJobId(req.params.jobId);
+    const payload = validateJobRequestPayload(req.body);
+    const result = await updateJobRequest(req.user.sub, jobId, payload);
+    if (result.error) {
+      const responses = {
+        JOB_NOT_FOUND: [404, "Job not found"],
+        JOB_NOT_OPEN: [409, "Only requests for open jobs can be updated"],
+        REQUEST_NOT_FOUND: [404, "Job request not found"],
+        REQUEST_NOT_EDITABLE: [409, "Only pending requests can be updated"],
+      };
+      const [status, message] = responses[result.error] || [
+        500,
+        "Could not update job request",
+      ];
+      return res.status(status).json({ success: false, message });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Job request updated successfully",
+      data: { request: result },
+    });
+  } catch (error) {
+    return handleWorkerError(error, res, "Failed to update job request");
+  }
+};
+
+const deleteJobRequest = async (req, res) => {
+  try {
+    const jobId = validateJobId(req.params.jobId);
+    const result = await withdrawJobRequest(req.user.sub, jobId);
+    if (result.error) {
+      const responses = {
+        JOB_NOT_FOUND: [404, "Job not found"],
+        JOB_NOT_OPEN: [409, "Only requests for open jobs can be withdrawn"],
+        REQUEST_NOT_FOUND: [404, "Job request not found"],
+        REQUEST_NOT_EDITABLE: [409, "Only pending requests can be withdrawn"],
+      };
+      const [status, message] = responses[result.error] || [
+        500,
+        "Could not withdraw job request",
+      ];
+      return res.status(status).json({ success: false, message });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Job request withdrawn successfully",
+      data: { request: result },
+    });
+  } catch (error) {
+    return handleWorkerError(error, res, "Failed to withdraw job request");
   }
 };
 
@@ -250,6 +318,9 @@ module.exports = {
   getAllWorkers,
   getWorkerById,
   postJobRequest,
+  getJobRequests,
+  patchJobRequest,
+  deleteJobRequest,
   getBookingRequests,
   patchBookingRequest,
   getAvailability,

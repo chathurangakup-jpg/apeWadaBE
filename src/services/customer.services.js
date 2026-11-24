@@ -335,6 +335,7 @@ const listJobRequests = async (customerId, jobId) => {
       JOIN users u ON u.id = jr.worker_id
       JOIN worker_profiles wp ON wp.user_id = jr.worker_id
       WHERE j.id = $1 AND j.customer_id = $2
+        AND jr.status <> 'WITHDRAWN'
       ORDER BY jr.created_at ASC
     `,
     [jobId, customerId],
@@ -381,6 +382,25 @@ const createBookingRequest = async (customerId, payload) => {
       throw error;
     }
 
+    if (!payload.jobId) {
+      const existingRequest = await client.query(
+        `
+          SELECT id FROM bookings
+          WHERE customer_id = $1 AND worker_id = $2
+            AND job_id IS NULL AND status <> 'CANCELLED'
+          LIMIT 1
+        `,
+        [customerId, payload.workerId],
+      );
+      if (existingRequest.rowCount > 0) {
+        const error = new Error(
+          "An active booking request already exists for this worker",
+        );
+        error.code = "BOOKING_ALREADY_EXISTS";
+        throw error;
+      }
+    }
+
     if (payload.jobId) {
       const jobResult = await client.query(
         `SELECT id, status FROM jobs WHERE id = $1 AND customer_id = $2 FOR UPDATE`,
@@ -392,9 +412,25 @@ const createBookingRequest = async (customerId, payload) => {
         error.code = "JOB_NOT_FOUND";
         throw error;
       }
-      if (job.status !== "OPEN") {
+      if (!["OPEN", "WORKER_SELECTED"].includes(job.status)) {
         const error = new Error("Only open jobs can be booked");
         error.code = "JOB_NOT_OPEN";
+        throw error;
+      }
+
+      const existingRequest = await client.query(
+        `
+          SELECT id FROM bookings
+          WHERE job_id = $1 AND worker_id = $2 AND status <> 'CANCELLED'
+          LIMIT 1
+        `,
+        [payload.jobId, payload.workerId],
+      );
+      if (existingRequest.rowCount > 0) {
+        const error = new Error(
+          "An active booking request already exists for this worker and job",
+        );
+        error.code = "BOOKING_ALREADY_EXISTS";
         throw error;
       }
 
@@ -412,10 +448,6 @@ const createBookingRequest = async (customerId, payload) => {
 
       await client.query(
         `UPDATE job_requests SET status = 'SELECTED', updated_at = NOW() WHERE job_id = $1 AND worker_id = $2`,
-        [payload.jobId, payload.workerId],
-      );
-      await client.query(
-        `UPDATE job_requests SET status = 'REJECTED', updated_at = NOW() WHERE job_id = $1 AND worker_id <> $2 AND status = 'PENDING'`,
         [payload.jobId, payload.workerId],
       );
       await client.query(
@@ -458,11 +490,36 @@ const createBookingRequest = async (customerId, payload) => {
     await client.query("ROLLBACK");
     if (error.code === "23505") {
       error.code = "BOOKING_ALREADY_EXISTS";
+      error.message =
+        "An active booking request already exists for this worker and job";
     }
     throw error;
   } finally {
     client.release();
   }
+};
+
+const listCustomerBookingRequests = async (customerId) => {
+  const result = await pool.query(
+    `
+      SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
+        b.customer_id AS "customerId", b.worker_id AS "workerId",
+        worker.name AS "workerName", worker.phone AS "workerPhone",
+        worker.avatar_path AS "workerAvatarPath",
+        b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
+        b.end_time AS "endTime", b.status,
+        b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
+        b.updated_at AS "updatedAt"
+      FROM bookings b
+      JOIN users worker ON worker.id = b.worker_id
+      LEFT JOIN jobs j ON j.id = b.job_id
+      WHERE b.customer_id = $1
+      ORDER BY CASE WHEN b.status = 'PENDING_CONFIRMATION' THEN 0 ELSE 1 END,
+        b.created_at DESC
+    `,
+    [customerId],
+  );
+  return result.rows;
 };
 
 const cancelCustomerBooking = async (customerId, bookingId, reason) => {
@@ -606,6 +663,7 @@ module.exports = {
   removeJob,
   listJobRequests,
   createBookingRequest,
+  listCustomerBookingRequests,
   cancelCustomerBooking,
   createWorkerReview,
 };

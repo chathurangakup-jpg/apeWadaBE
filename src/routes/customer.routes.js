@@ -9,6 +9,7 @@ const {
   deleteJob,
   getJobRequests,
   postBookingRequest,
+  getBookingRequests,
   cancelCustomerBookingRequest,
   postWorkerReview,
 } = require("../controllers/customer.controller");
@@ -34,6 +35,7 @@ router.post("/jobs", postJob);
 router.patch("/jobs/:id", patchJob);
 router.delete("/jobs/:id", deleteJob);
 router.get("/jobs/:id/requests", getJobRequests);
+router.get("/bookings", getBookingRequests);
 router.post("/bookings", postBookingRequest);
 router.patch("/bookings/:bookingId/cancel", cancelCustomerBookingRequest);
 router.post("/bookings/:bookingId/review", postWorkerReview);
