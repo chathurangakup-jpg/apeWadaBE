@@ -46,6 +46,7 @@ const getWorkerById = async (req, res) => {
         message: "Worker not found",
       });
     }
+    worker.bookingRequests = await getBookingRequestsForWorker(workerId);
     return res.status(200).json({ success: true, data: { worker } });
   } catch (error) {
     return handleWorkerError(error, res, "Failed to load worker");

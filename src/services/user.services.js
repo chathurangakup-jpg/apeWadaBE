@@ -190,9 +190,11 @@ const getCurrentUser = async (userId) => {
           `
             SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
               b.customer_id AS "customerId", cu.name AS "customerName",
-              cu.phone AS "customerPhone", b.scheduled_date AS "scheduledDate",
+              cu.phone AS "customerPhone", b.worker_id AS "workerId",
+              b.scheduled_date AS "scheduledDate",
               b.start_time AS "startTime", b.end_time AS "endTime",
-              b.status, b.created_at AS "createdAt", b.updated_at AS "updatedAt"
+              b.status, b.confirmed_at AS "confirmedAt",
+              b.created_at AS "createdAt", b.updated_at AS "updatedAt"
             FROM bookings b
             JOIN users cu ON cu.id = b.customer_id
             LEFT JOIN jobs j ON j.id = b.job_id

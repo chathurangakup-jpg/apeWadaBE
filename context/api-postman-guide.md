@@ -183,7 +183,7 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | Method | Path                                      | Purpose                                                   |
 | ------ | ----------------------------------------- | --------------------------------------------------------- |
 | GET    | `/api/worker/getAllWorkers`               | List active, approved workers with profile details        |
-| GET    | `/api/worker/getWorkerById/:workerId`     | Get one active, approved worker with full profile details |
+| GET    | `/api/worker/getWorkerById/:workerId`     | Get one active, approved worker with full profile details; own profile includes booking requests |
 | POST   | `/api/worker/jobs/:jobId/requests`        | Submit a quotation for an OPEN job                        |
 | GET    | `/api/worker/jobs/:jobId/requests`        | Get the authenticated worker's quotation for a job       |
 | PATCH  | `/api/worker/jobs/:jobId/requests`        | Update the worker's pending quotation for an OPEN job    |
@@ -197,9 +197,9 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | PATCH  | `/api/worker/availability-status`         | Set the worker profile status to AVAILABLE or UNAVAILABLE |
 
 `GET /api/worker/getAllWorkers` returns the workers array in `data.workers`. Each worker includes profile details, categories, experience, education, and portfolio entries.
-Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews.
+Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews and `bookingRequests`. The booking array contains that worker's job-linked and direct bookings across statuses.
 
-Worker `GET /api/user/me` also includes pending booking requests in the worker profile.
+Worker `GET /api/user/me` includes the same booking history in `data.profile.bookingRequests`, with customer and booking details. Customer fields include `customerId`, `customerName`, and `customerPhone`; booking fields include `workerId`, `jobId`, `jobTitle`, `scheduledDate`, `startTime`, `endTime`, `status`, `confirmedAt`, `createdAt`, and `updatedAt`.
 
 ### Conversations
 
