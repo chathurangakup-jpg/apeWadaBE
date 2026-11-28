@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   scheduled_date DATE NOT NULL,
   start_time TIME,
   end_time TIME,
+  description TEXT,
   status VARCHAR(30) NOT NULL DEFAULT 'PENDING_CONFIRMATION'
     CHECK (status IN ('PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')),
   confirmed_at TIMESTAMPTZ,

@@ -338,7 +338,7 @@ const getBookingRequestsForWorker = async (workerId) => {
         b.customer_id AS "customerId", u.name AS "customerName",
         u.phone AS "customerPhone", b.worker_id AS "workerId",
         b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
-        b.end_time AS "endTime", b.status,
+        b.end_time AS "endTime", b.description, b.status,
         b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
         b.updated_at AS "updatedAt"
       FROM bookings b

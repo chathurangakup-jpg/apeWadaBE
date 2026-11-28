@@ -510,6 +510,7 @@ Stores booking requests and the confirmed work arrangement after a customer sele
 | scheduled_date | DATE        | NOT NULL    |
 | start_time     | TIME        | NULL        |
 | end_time       | TIME        | NULL        |
+| description    | TEXT        | NULL        |
 | status         | ENUM        | NOT NULL    |
 | confirmed_at   | TIMESTAMPTZ | NULL        |
 | created_at     | TIMESTAMPTZ | NOT NULL    |

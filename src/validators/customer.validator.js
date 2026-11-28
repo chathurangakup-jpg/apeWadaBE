@@ -223,6 +223,7 @@ const validateBookingPayload = (body = {}) => {
     "scheduledDate",
     "startTime",
     "endTime",
+    "description",
   ];
   const invalidFields = Object.keys(body).filter(
     (field) => !allowedFields.includes(field),
@@ -247,21 +248,28 @@ const validateBookingPayload = (body = {}) => {
     jobId: body.jobId ?? null,
     scheduledDate: validateDate(body.scheduledDate, "scheduledDate"),
   };
-  for (const field of ["startTime", "endTime"]) {
-    if (body[field] !== undefined && body[field] !== null) {
-      if (
-        typeof body[field] !== "string" ||
-        !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body[field])
-      ) {
-        throw validationError(`${field} must use HH:MM or HH:MM:SS format`);
-      }
-      payload[field] = body[field];
-    } else {
-      payload[field] = null;
-    }
+  if (
+    body.description !== undefined &&
+    body.description !== null &&
+    (typeof body.description !== "string" || body.description.length > 2000)
+  ) {
+    throw validationError("description must be a string up to 2000 characters");
   }
-  if ((payload.startTime === null) !== (payload.endTime === null)) {
-    throw validationError("startTime and endTime must be provided together");
+  payload.description =
+    typeof body.description === "string"
+      ? body.description.trim() || null
+      : null;
+  for (const field of ["startTime", "endTime"]) {
+    if (body[field] === undefined || body[field] === null) {
+      throw validationError(`${field} is required`);
+    }
+    if (
+      typeof body[field] !== "string" ||
+      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body[field])
+    ) {
+      throw validationError(`${field} must use HH:MM or HH:MM:SS format`);
+    }
+    payload[field] = body[field];
   }
   if (
     payload.startTime &&

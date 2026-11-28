@@ -4,7 +4,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "create-tables": "psql $DATABASE_URL -f src/migrations/004_create_worker_profile_records.sql",
+    "create-tables": "psql $DATABASE_URL -f src/migrations/006_create_job_requests_bookings.sql",
     "seeds-tables": "psql postgresql://udithchathuranga:123456@localhost:5432/apewada -f src/migrations/seeds/001_users.sql",
     "start-db": "brew services start postgresql@15",
     "stop-db": "brew services stop postgresql@15",

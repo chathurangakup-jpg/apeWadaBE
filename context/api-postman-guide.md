@@ -479,7 +479,7 @@ The API marks it `WITHDRAWN` rather than physically removing the record. Withdra
 
 ### 3.10 Customer Requests a Booking
 
-Use `customerToken` and `workerId`.
+Use `customerToken` and `workerId`. Both `startTime` and `endTime` are required for every booking request.
 For a job-linked request, the customer can request different workers for the same job, but only one active request per worker. The same worker can be requested again after declining. Once a worker accepts, other pending requests for that job are cancelled.
 
 **POST** `{{baseUrl}}/api/customer/bookings`
@@ -490,7 +490,8 @@ For a job-linked request, the customer can request different workers for the sam
   "workerId": "{{workerId}}",
   "scheduledDate": "2026-11-15",
   "startTime": "09:00",
-  "endTime": "11:00"
+  "endTime": "11:00",
+  "description": "The bathroom sink drain is leaking and needs repair."
 }
 ```
 
@@ -498,16 +499,19 @@ Use `customerToken` to list the customer's booking requests and see whether each
 
 **GET** `{{baseUrl}}/api/customer/bookings`
 
-The response contains the customer's requests in `data.requests`, including booking status, worker details, job title (when job-linked), and scheduled date/time. Pending requests are listed first; declined requests have status `CANCELLED`.
+The response contains the customer's requests in `data.requests`, including booking status, worker details, job title (when job-linked), scheduled date/time, and the customer's `description`. Each item includes `reviewStatus`: `true` when the customer has submitted a review for that booking's job and worker, otherwise `false`. Pending requests are listed first; declined requests have status `CANCELLED`.
 
-For a direct booking request without a job, omit `jobId`; only one active direct request per customer and worker is allowed. For a job-linked request, the worker must have a pending quotation for the job. The job may be `OPEN` or already have another worker's pending booking request. Save `data.booking.id` as `bookingId`.
+For a direct booking request without a job, omit `jobId`; only one active direct request per customer and worker is allowed. A new request is allowed after the previous booking is `COMPLETED` or `CANCELLED`; requests are blocked while a booking is pending confirmation, confirmed, or in progress. For a job-linked request, the worker must have a pending quotation for the job. The job may be `OPEN` or already have another worker's pending booking request. Save `data.booking.id` as `bookingId`.
 
 Direct booking request body (no `jobId`):
 
 ```json
 {
   "workerId": "{{workerId}}",
-  "scheduledDate": "2026-11-20"
+  "scheduledDate": "2026-11-20",
+  "startTime": "13:00",
+  "endTime": "17:00",
+  "description": "Please inspect and repair a leaking kitchen tap."
 }
 ```
 
@@ -701,7 +705,7 @@ Deactivate it with **DELETE** `{{baseUrl}}/api/notifications/push-tokens` and bo
 
 ## 4. Migrations and Scope Notes
 
-Apply database migrations in numeric order before testing the related APIs. The feature migrations include categories, worker profile records, jobs, requests/bookings, availability/cancellations, conversations, direct conversations, notifications/push tokens, and reviews (`011_create_reviews.sql`).
+Apply database migrations in numeric order before testing the related APIs. Migration `006_create_job_requests_bookings.sql` defines the booking description for fresh databases; apply `014_add_booking_description.sql` to add it to existing databases. Other feature migrations include categories, worker profile records, availability/cancellations, conversations, direct conversations, notifications/push tokens, reviews (`011_create_reviews.sql`), and active-booking uniqueness rules (`012_allow_booking_requests_for_multiple_workers.sql` and `013_allow_rebooking_after_terminal_booking.sql`).
 
 Admin accounts must already exist; they cannot be registered through the public auth API. Admin approval routes require `adminToken`.
 

@@ -387,7 +387,8 @@ const createBookingRequest = async (customerId, payload) => {
         `
           SELECT id FROM bookings
           WHERE customer_id = $1 AND worker_id = $2
-            AND job_id IS NULL AND status <> 'CANCELLED'
+            AND job_id IS NULL
+            AND status IN ('PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS')
           LIMIT 1
         `,
         [customerId, payload.workerId],
@@ -421,7 +422,8 @@ const createBookingRequest = async (customerId, payload) => {
       const existingRequest = await client.query(
         `
           SELECT id FROM bookings
-          WHERE job_id = $1 AND worker_id = $2 AND status <> 'CANCELLED'
+          WHERE job_id = $1 AND worker_id = $2
+            AND status IN ('PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS')
           LIMIT 1
         `,
         [payload.jobId, payload.workerId],
@@ -458,11 +460,11 @@ const createBookingRequest = async (customerId, payload) => {
 
     const result = await client.query(
       `
-        INSERT INTO bookings (job_id, customer_id, worker_id, scheduled_date, start_time, end_time, status)
-        VALUES ($1, $2, $3, $4, $5, $6, 'PENDING_CONFIRMATION')
+        INSERT INTO bookings (job_id, customer_id, worker_id, scheduled_date, start_time, end_time, description, status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING_CONFIRMATION')
         RETURNING id, job_id AS "jobId", customer_id AS "customerId",
           worker_id AS "workerId", scheduled_date AS "scheduledDate",
-          start_time AS "startTime", end_time AS "endTime", status,
+          start_time AS "startTime", end_time AS "endTime", description, status,
           confirmed_at AS "confirmedAt", created_at AS "createdAt",
           updated_at AS "updatedAt"
       `,
@@ -473,6 +475,7 @@ const createBookingRequest = async (customerId, payload) => {
         payload.scheduledDate,
         payload.startTime,
         payload.endTime,
+        payload.description,
       ],
     );
 
@@ -507,7 +510,14 @@ const listCustomerBookingRequests = async (customerId) => {
         worker.name AS "workerName", worker.phone AS "workerPhone",
         worker.avatar_path AS "workerAvatarPath",
         b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
-        b.end_time AS "endTime", b.status,
+        b.end_time AS "endTime", b.description, b.status,
+        EXISTS (
+          SELECT 1
+          FROM reviews r
+          WHERE r.job_id = b.job_id
+            AND r.customer_id = b.customer_id
+            AND r.worker_id = b.worker_id
+        ) AS "reviewStatus",
         b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
         b.updated_at AS "updatedAt"
       FROM bookings b
