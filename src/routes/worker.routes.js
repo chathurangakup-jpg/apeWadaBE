@@ -8,6 +8,7 @@ const {
   patchJobRequest,
   deleteJobRequest,
   getBookingRequests,
+  getBookingCustomer,
   patchBookingRequest,
   getAvailability,
   postAvailability,
@@ -37,6 +38,7 @@ router.get("/jobs/:jobId/requests", getJobRequests);
 router.patch("/jobs/:jobId/requests", patchJobRequest);
 router.delete("/jobs/:jobId/requests", deleteJobRequest);
 router.get("/booking-requests", getBookingRequests);
+router.get("/customers/:customerId", getBookingCustomer);
 router.patch("/bookings/:bookingId/respond", patchBookingRequest);
 router.patch("/bookings/:bookingId/status", patchBookingWorkStatus);
 router.patch("/bookings/:bookingId/cancel", cancelWorkerBooking);

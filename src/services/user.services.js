@@ -113,7 +113,43 @@ const getCurrentUser = async (userId) => {
         [userId],
       );
 
-      profile = profileResult.rows[0] || null;
+      profile = profileResult.rows[0] || {};
+      const bookingRequestsResult = await client.query(
+        `
+          SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
+            b.customer_id AS "customerId", b.worker_id AS "workerId",
+            worker.name AS "workerName", worker.phone AS "workerPhone",
+            b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
+            b.end_time AS "endTime", b.description, b.status,
+            CASE WHEN cancellation.id IS NULL THEN NULL ELSE jsonb_build_object(
+              'id', cancellation.id,
+              'cancelledBy', cancellation.cancelled_by,
+              'cancelledByRole', cancellation.cancelled_by_role,
+              'reason', cancellation.reason,
+              'cancelledAt', cancellation.created_at
+            ) END AS cancellation,
+            b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
+            b.updated_at AS "updatedAt"
+          FROM bookings b
+          JOIN users worker ON worker.id = b.worker_id
+          LEFT JOIN jobs j ON j.id = b.job_id
+          LEFT JOIN LATERAL (
+            SELECT c.id, c.cancelled_by, c.cancelled_by_role,
+              c.reason, c.created_at
+            FROM cancellations c
+            WHERE c.booking_id = b.id
+              AND c.cancelled_by_role = 'CUSTOMER'
+              AND c.cancelled_by = b.customer_id
+            ORDER BY c.created_at DESC
+            LIMIT 1
+          ) cancellation ON TRUE
+          WHERE b.customer_id = $1
+          ORDER BY CASE WHEN b.status = 'PENDING_CONFIRMATION' THEN 0 ELSE 1 END,
+            b.created_at DESC
+        `,
+        [userId],
+      );
+      profile.bookingRequests = bookingRequestsResult.rows;
     }
 
     if (user.role === "WORKER") {

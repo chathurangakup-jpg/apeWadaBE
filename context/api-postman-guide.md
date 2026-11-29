@@ -189,6 +189,7 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | PATCH  | `/api/worker/jobs/:jobId/requests`        | Update the worker's pending quotation for an OPEN job    |
 | DELETE | `/api/worker/jobs/:jobId/requests`        | Withdraw the worker's pending quotation                  |
 | GET    | `/api/worker/booking-requests`            | List booking requests sent to the worker                  |
+| GET    | `/api/worker/customers/:customerId`       | Get customer and booking details for a customer who has booked this worker |
 | PATCH  | `/api/worker/bookings/:bookingId/respond` | Accept or reject a pending booking request                |
 | PATCH  | `/api/worker/bookings/:bookingId/status`  | Move a confirmed booking to IN_PROGRESS or COMPLETED      |
 | PATCH  | `/api/worker/bookings/:bookingId/cancel`  | Cancel a confirmed/in-progress booking with a reason      |
@@ -197,9 +198,15 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | PATCH  | `/api/worker/availability-status`         | Set the worker profile status to AVAILABLE or UNAVAILABLE |
 
 `GET /api/worker/getAllWorkers` returns the workers array in `data.workers`. Each worker includes profile details, categories, experience, education, and portfolio entries.
-Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews and `bookingRequests`. The booking array contains that worker's job-linked and direct bookings across statuses.
+Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews, `bookingRequests`, and `booked_slots`. `bookingRequests` contains the worker's booking history across statuses. `booked_slots` contains upcoming/current pending, confirmed, or in-progress time slots, with booking ID, date, start/end time, and `is_fully_booked` (true for an all-day slot).
 
 Worker `GET /api/user/me` includes the same booking history in `data.profile.bookingRequests`, with customer and booking details. Customer fields include `customerId`, `customerName`, and `customerPhone`; booking fields include `workerId`, `jobId`, `jobTitle`, `scheduledDate`, `startTime`, `endTime`, `status`, `confirmedAt`, `createdAt`, and `updatedAt`.
+
+Use `workerToken` to retrieve a customer's account/profile details when that customer has a booking with the authenticated worker:
+
+**GET** `{{baseUrl}}/api/worker/customers/{{customerId}}`
+
+The response returns the customer in `data.customer`, including account details, customer profile (`address`, `district`, `city`, `venue`), and `bookingRequests` with all statuses. A booking cancelled by the customer includes a `cancellation` object with its reason and cancellation metadata; otherwise `cancellation` is `null`. Customer `GET /api/user/me` also includes their bookings in `data.profile.bookingRequests` with the same cancellation details. This endpoint is worker-only and returns `404` when the customer does not exist or has no booking relationship with the authenticated worker.
 
 ### Conversations
 

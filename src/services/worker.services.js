@@ -353,6 +353,84 @@ const getBookingRequestsForWorker = async (workerId) => {
   return result.rows;
 };
 
+const getBookedSlotsForWorker = async (workerId) => {
+  const result = await pool.query(
+    `
+      SELECT b.id, b.scheduled_date AS date,
+        b.start_time AS start_time, b.end_time AS end_time,
+        COALESCE((
+          b.start_time = TIME '00:00:00'
+          AND b.end_time >= TIME '23:59:59'
+        ), FALSE) AS is_fully_booked
+      FROM bookings b
+      WHERE b.worker_id = $1
+        AND b.status IN ('PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS')
+        AND (b.scheduled_date >= CURRENT_DATE OR b.status = 'IN_PROGRESS')
+      ORDER BY b.scheduled_date ASC, b.start_time ASC NULLS FIRST
+    `,
+    [workerId],
+  );
+  return result.rows;
+};
+
+const getBookingCustomerForWorker = async (workerId, customerId) => {
+  const customerResult = await pool.query(
+    `
+      SELECT u.id, u.name, u.email, u.phone,
+        u.preferred_language AS "preferredLanguage",
+        u.avatar_path AS "avatarPath", u.created_at AS "createdAt",
+        cp.address, cp.district, cp.city, cp.venue
+      FROM users u
+      LEFT JOIN customer_profiles cp ON cp.user_id = u.id
+      WHERE u.id = $1 AND u.role = 'CUSTOMER'
+        AND EXISTS (
+          SELECT 1
+          FROM bookings b
+          WHERE b.customer_id = u.id AND b.worker_id = $2
+        )
+    `,
+    [customerId, workerId],
+  );
+  const customer = customerResult.rows[0];
+  if (!customer) return null;
+
+  const bookingRequestsResult = await pool.query(
+    `
+      SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
+        b.customer_id AS "customerId", b.worker_id AS "workerId",
+        b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
+        b.end_time AS "endTime", b.description, b.status,
+        CASE WHEN cancellation.id IS NULL THEN NULL ELSE jsonb_build_object(
+          'id', cancellation.id,
+          'cancelledBy', cancellation.cancelled_by,
+          'cancelledByRole', cancellation.cancelled_by_role,
+          'reason', cancellation.reason,
+          'cancelledAt', cancellation.created_at
+        ) END AS cancellation,
+        b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
+        b.updated_at AS "updatedAt"
+      FROM bookings b
+      LEFT JOIN jobs j ON j.id = b.job_id
+      LEFT JOIN LATERAL (
+        SELECT c.id, c.cancelled_by, c.cancelled_by_role,
+          c.reason, c.created_at
+        FROM cancellations c
+        WHERE c.booking_id = b.id
+          AND c.cancelled_by_role = 'CUSTOMER'
+          AND c.cancelled_by = b.customer_id
+        ORDER BY c.created_at DESC
+        LIMIT 1
+      ) cancellation ON TRUE
+      WHERE b.customer_id = $1 AND b.worker_id = $2
+      ORDER BY CASE WHEN b.status = 'PENDING_CONFIRMATION' THEN 0 ELSE 1 END,
+        b.created_at DESC
+    `,
+    [customerId, workerId],
+  );
+
+  return { ...customer, bookingRequests: bookingRequestsResult.rows };
+};
+
 const listWorkerAvailability = async (workerId) => {
   const result = await pool.query(
     `
@@ -785,6 +863,8 @@ module.exports = {
   updateJobRequest,
   withdrawJobRequest,
   getBookingRequestsForWorker,
+  getBookedSlotsForWorker,
+  getBookingCustomerForWorker,
   respondToBookingRequest,
   listWorkerAvailability,
   updateWorkerAvailabilityStatus,

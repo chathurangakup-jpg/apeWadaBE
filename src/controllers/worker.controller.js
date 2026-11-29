@@ -6,6 +6,8 @@ const {
   updateJobRequest,
   withdrawJobRequest,
   getBookingRequestsForWorker,
+  getBookedSlotsForWorker,
+  getBookingCustomerForWorker,
   respondToBookingRequest,
   listWorkerAvailability,
   updateWorkerAvailabilityStatus,
@@ -16,6 +18,7 @@ const {
 const {
   validateJobId,
   validateWorkerId,
+  validateCustomerId,
   validateBookingId,
   validateJobRequestPayload,
   validateBookingDecisionPayload,
@@ -47,6 +50,7 @@ const getWorkerById = async (req, res) => {
       });
     }
     worker.bookingRequests = await getBookingRequestsForWorker(workerId);
+    worker.booked_slots = await getBookedSlotsForWorker(workerId);
     return res.status(200).json({ success: true, data: { worker } });
   } catch (error) {
     return handleWorkerError(error, res, "Failed to load worker");
@@ -156,6 +160,25 @@ const getBookingRequests = async (req, res) => {
     return res.status(200).json({ success: true, data: { requests } });
   } catch (error) {
     return handleWorkerError(error, res, "Failed to load booking requests");
+  }
+};
+
+const getBookingCustomer = async (req, res) => {
+  try {
+    const customerId = validateCustomerId(req.params.customerId);
+    const customer = await getBookingCustomerForWorker(
+      req.user.sub,
+      customerId,
+    );
+    if (!customer) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer not found or no booking relationship",
+      });
+    }
+    return res.status(200).json({ success: true, data: { customer } });
+  } catch (error) {
+    return handleWorkerError(error, res, "Failed to load booking customer");
   }
 };
 
@@ -323,6 +346,7 @@ module.exports = {
   patchJobRequest,
   deleteJobRequest,
   getBookingRequests,
+  getBookingCustomer,
   patchBookingRequest,
   getAvailability,
   postAvailability,

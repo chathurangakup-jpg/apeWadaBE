@@ -21,6 +21,13 @@ const validateWorkerId = (id) => {
   return id;
 };
 
+const validateCustomerId = (id) => {
+  if (!UUID_PATTERN.test(String(id || ""))) {
+    throw validationError("A valid customer ID is required");
+  }
+  return id;
+};
+
 const validateBookingId = (id) => {
   if (!UUID_PATTERN.test(String(id || ""))) {
     throw validationError("A valid booking ID is required");
@@ -241,6 +248,7 @@ const validateAvailabilityStatusPayload = (body = {}) => {
 module.exports = {
   validateJobId,
   validateWorkerId,
+  validateCustomerId,
   validateBookingId,
   validateJobRequestPayload,
   validateBookingDecisionPayload,
