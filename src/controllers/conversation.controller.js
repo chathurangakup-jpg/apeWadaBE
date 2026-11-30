@@ -21,13 +21,17 @@ const {
 const postConversation = async (req, res) => {
   try {
     const payload = validateCreateConversationPayload(req.body);
-    const conversation = await createConversation(req.user.sub, payload);
+    const { conversation, isNewConversation } = await createConversation(
+      req.user.sub,
+      payload,
+    );
 
-    // Notify both participants so the list refreshes live
-    emitConversationCreated(conversation, [
-      conversation.customerId,
-      conversation.workerId,
-    ]);
+    if (isNewConversation) {
+      emitConversationCreated(conversation, [
+        conversation.customerId,
+        conversation.workerId,
+      ]);
+    }
 
     return res.status(201).json({
       success: true,

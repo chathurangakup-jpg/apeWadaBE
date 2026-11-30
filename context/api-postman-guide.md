@@ -72,6 +72,8 @@ No authorization or body is required. The response shape is:
 }
 ```
 
+`data.recentJobs` only includes jobs with status `OPEN`; in-progress and completed jobs are not returned.
+
 Only active categories, active approved workers with ratings, and recent OPEN jobs are included. The endpoint accepts no query parameters.
 
 Examples for the current user's update endpoints:
@@ -172,7 +174,7 @@ All routes require authentication. `GET /api/customer/getAllJobs` and `GET /api/
 | PATCH  | `/api/customer/bookings/:bookingId/cancel` | Cancel a confirmed/in-progress booking with a reason        |
 | POST   | `/api/customer/bookings/:bookingId/review` | Review the worker after a linked job is completed           |
 
-`GET /api/customer/getAllJobs` returns the jobs array in `data.jobs`. Each job includes category details, customer ID, name, email, avatar path, and images.
+`GET /api/customer/getAllJobs` returns the jobs array in `data.jobs`. Each job includes category details, customer ID, name, email, avatar path, and images. Jobs with status `IN_PROGRESS` or `COMPLETED` are excluded from this list.
 Use `GET {{baseUrl}}/api/customer/getJobById/{{jobId}}` to retrieve one job by ID; the job object is returned in `data.job` with the customer's ID, name, email, and avatar path.
 Use `GET {{baseUrl}}/api/customer/jobs` with a CUSTOMER Bearer token to retrieve only that customer's created jobs in `data.jobs`, including all statuses and job images.
 
@@ -198,7 +200,7 @@ All routes require authentication. `GET /api/worker/getAllWorkers` and `GET /api
 | PATCH  | `/api/worker/availability-status`         | Set the worker profile status to AVAILABLE or UNAVAILABLE |
 
 `GET /api/worker/getAllWorkers` returns the workers array in `data.workers`. Each worker includes profile details, categories, experience, education, and portfolio entries.
-Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews, `bookingRequests`, and `booked_slots`. `bookingRequests` contains the worker's booking history across statuses. `booked_slots` contains upcoming/current pending, confirmed, or in-progress time slots, with booking ID, date, start/end time, and `is_fully_booked` (true for an all-day slot).
+Use `GET {{baseUrl}}/api/worker/getWorkerById/{{workerId}}` to retrieve one worker by ID; the worker object is returned in `data.worker` and includes their reviews, `bookingRequests`, and `booked_slots`. Each review includes `bookingDescription` from the linked booking, when available. `bookingRequests` contains the worker's booking history across statuses. `booked_slots` contains upcoming/current pending, confirmed, or in-progress time slots, with booking ID, date, start/end time, and `is_fully_booked` (true for an all-day slot).
 
 Worker `GET /api/user/me` includes the same booking history in `data.profile.bookingRequests`, with customer and booking details. Customer fields include `customerId`, `customerName`, and `customerPhone`; booking fields include `workerId`, `jobId`, `jobTitle`, `scheduledDate`, `startTime`, `endTime`, `status`, `confirmedAt`, `createdAt`, and `updatedAt`.
 
@@ -584,7 +586,7 @@ After completion, the customer can submit one review for the worker using `custo
 }
 ```
 
-`rating` must be an integer from 1 to 5. `comment` is optional and can be up to 3000 characters. The booking determines the customer, worker, and job; those IDs are not accepted in the request body. A review requires a completed job-linked booking, and each job can be reviewed once. The response includes the saved review plus the worker's refreshed `averageRating` and `reviewCount`.
+`rating` must be an integer from 1 to 5. `comment` is optional and can be up to 3000 characters. The booking determines the customer, worker, and optional job; those IDs are not accepted in the request body. Any completed booking can be reviewed, including a direct booking without a job. Each job can be reviewed once, and each direct booking can be reviewed once. The response includes the saved review plus the worker's refreshed `averageRating` and `reviewCount`.
 
 ### 3.13 Cancel a Confirmed Booking
 
@@ -653,7 +655,7 @@ Set it back to `"UNAVAILABLE"` when the worker should no longer be shown as avai
 
 ### 3.15 Start a Text Conversation
 
-Use either the customer or worker token. The other account must be the participant, and the worker must be approved. `jobId` is optional; if supplied, it must belong to the customer and be in an eligible state.
+Use either the customer or worker token. The other account must be the participant, and the worker must be approved. `jobId` is optional; if supplied, it must belong to the customer and be in an eligible state. There is one conversation per customer-worker pair, whether or not a job is supplied; existing conversations are reused and keep their original job context.
 
 **POST** `{{baseUrl}}/api/conversations`
 
@@ -712,7 +714,7 @@ Deactivate it with **DELETE** `{{baseUrl}}/api/notifications/push-tokens` and bo
 
 ## 4. Migrations and Scope Notes
 
-Apply database migrations in numeric order before testing the related APIs. Migration `006_create_job_requests_bookings.sql` defines the booking description for fresh databases; apply `014_add_booking_description.sql` to add it to existing databases. Other feature migrations include categories, worker profile records, availability/cancellations, conversations, direct conversations, notifications/push tokens, reviews (`011_create_reviews.sql`), and active-booking uniqueness rules (`012_allow_booking_requests_for_multiple_workers.sql` and `013_allow_rebooking_after_terminal_booking.sql`).
+Apply database migrations in numeric order before testing the related APIs. Migration `006_create_job_requests_bookings.sql` defines the booking description for fresh databases; apply `014_add_booking_description.sql` to add it to existing databases. Other feature migrations include categories, worker profile records, availability/cancellations, conversations, direct conversations, notifications/push tokens, reviews (`011_create_reviews.sql`), active-booking uniqueness rules (`012_allow_booking_requests_for_multiple_workers.sql` and `013_allow_rebooking_after_terminal_booking.sql`), direct-booking reviews (`015_allow_reviews_for_direct_bookings.sql`), and one-conversation-per-customer-worker consolidation (`016_one_conversation_per_customer_worker.sql`).
 
 Admin accounts must already exist; they cannot be registered through the public auth API. Admin approval routes require `adminToken`.
 

@@ -644,17 +644,15 @@ Represents a chat conversation.
 | Column      | Type        | Constraints |
 | ----------- | ----------- | ----------- |
 | id          | UUID        | PK          |
-| job_id      | UUID        | FK          |
+| job_id      | UUID        | NULL, FK    |
 | customer_id | UUID        | FK          |
 | worker_id   | UUID        | FK          |
 | created_at  | TIMESTAMPTZ | NOT NULL    |
 | updated_at  | TIMESTAMPTZ | NOT NULL    |
 
-A conversation is associated with a job.
-
-This allows customers and workers to communicate about a specific job.
-
-A customer can chat with workers before selecting one.
+There is one conversation per customer-worker pair, regardless of whether the
+conversation was started with a job. `job_id` is optional and retains the
+original job context when one exists.
 
 ---
 
@@ -784,7 +782,8 @@ Customers can rate workers after completed jobs.
 | Column      | Type        | Constraints |
 | ----------- | ----------- | ----------- |
 | id          | UUID        | PK          |
-| job_id      | UUID        | UNIQUE, FK  |
+| job_id      | UUID        | NULL, UNIQUE FK |
+| booking_id  | UUID        | NULL, UNIQUE FK |
 | customer_id | UUID        | FK          |
 | worker_id   | UUID        | FK          |
 | rating      | SMALLINT    | NOT NULL    |
@@ -804,9 +803,9 @@ Valid values:
 5
 ```
 
-Only the customer associated with the job can create its review.
+Only the customer associated with a completed booking can create its review.
 
-A job can have only one customer review.
+A job can have only one customer review. Direct bookings without a job are linked to reviews through `booking_id`; each booking can have at most one review.
 
 ---
 

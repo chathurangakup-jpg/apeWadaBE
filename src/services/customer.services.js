@@ -90,6 +90,7 @@ const getAllJobs = async () => {
     FROM jobs j
     JOIN categories c ON c.id = j.category_id
     JOIN users customer ON customer.id = j.customer_id
+    WHERE j.status NOT IN ('IN_PROGRESS', 'COMPLETED')
     ORDER BY j.created_at DESC
   `);
 
@@ -514,9 +515,13 @@ const listCustomerBookingRequests = async (customerId) => {
         EXISTS (
           SELECT 1
           FROM reviews r
-          WHERE r.job_id = b.job_id
-            AND r.customer_id = b.customer_id
-            AND r.worker_id = b.worker_id
+          WHERE r.booking_id = b.id
+            OR (
+              b.job_id IS NOT NULL
+              AND r.job_id = b.job_id
+              AND r.customer_id = b.customer_id
+              AND r.worker_id = b.worker_id
+            )
         ) AS "reviewStatus",
         b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
         b.updated_at AS "updatedAt"
@@ -596,9 +601,9 @@ const createWorkerReview = async (customerId, bookingId, payload) => {
       error.code = "BOOKING_NOT_FOUND";
       throw error;
     }
-    if (booking.status !== "COMPLETED" || !booking.job_id) {
+    if (booking.status !== "COMPLETED") {
       const error = new Error(
-        "A completed job booking is required to review a worker",
+        "A completed booking is required to review a worker",
       );
       error.code = "BOOKING_NOT_COMPLETED";
       throw error;
@@ -616,14 +621,16 @@ const createWorkerReview = async (customerId, bookingId, payload) => {
 
     const reviewResult = await client.query(
       `
-        INSERT INTO reviews (job_id, customer_id, worker_id, rating, comment)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, job_id AS "jobId", customer_id AS "customerId",
+        INSERT INTO reviews (job_id, booking_id, customer_id, worker_id, rating, comment)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, job_id AS "jobId", booking_id AS "bookingId",
+          customer_id AS "customerId",
           worker_id AS "workerId", rating, comment,
           created_at AS "createdAt", updated_at AS "updatedAt"
       `,
       [
         booking.job_id,
+        booking.id,
         customerId,
         booking.worker_id,
         payload.rating,
@@ -656,7 +663,7 @@ const createWorkerReview = async (customerId, bookingId, payload) => {
     await client.query("ROLLBACK");
     if (error.code === "23505") {
       error.code = "REVIEW_ALREADY_EXISTS";
-      error.message = "This job has already been reviewed";
+      error.message = "This booking or job has already been reviewed";
     }
     throw error;
   } finally {

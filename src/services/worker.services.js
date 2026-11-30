@@ -90,6 +90,8 @@ const getWorkers = async (workerId = null) => {
           SELECT json_agg(
             json_build_object(
               'id', r.id,
+              'bookingId', r.booking_id,
+              'bookingDescription', review_booking.description,
               'jobId', r.job_id,
               'jobTitle', j.title,
               'customerName', customer.name,
@@ -100,7 +102,22 @@ const getWorkers = async (workerId = null) => {
           )
           FROM reviews r
           JOIN users customer ON customer.id = r.customer_id
-          JOIN jobs j ON j.id = r.job_id
+          LEFT JOIN jobs j ON j.id = r.job_id
+          LEFT JOIN LATERAL (
+            SELECT b.description
+            FROM bookings b
+            WHERE b.id = r.booking_id
+              OR (
+                r.booking_id IS NULL
+                AND r.job_id IS NOT NULL
+                AND b.job_id = r.job_id
+                AND b.customer_id = r.customer_id
+                AND b.worker_id = r.worker_id
+              )
+            ORDER BY COALESCE(b.id = r.booking_id, FALSE) DESC,
+              b.created_at DESC
+            LIMIT 1
+          ) review_booking ON TRUE
           WHERE r.worker_id = u.id
         ),
         '[]'::json
@@ -830,12 +847,16 @@ const updateBookingWorkStatus = async (workerId, bookingId, status) => {
     );
 
     if (booking.job_id) {
-      const expectedJobStatus =
-        status === "IN_PROGRESS" ? "SCHEDULED" : "IN_PROGRESS";
-      const jobResult = await client.query(
-        `UPDATE jobs SET status = $1, updated_at = NOW() WHERE id = $2 AND status = $3 RETURNING id`,
-        [status, booking.job_id, expectedJobStatus],
-      );
+      const jobResult =
+        status === "COMPLETED"
+          ? await client.query(
+              `UPDATE jobs SET status = 'COMPLETED', updated_at = NOW() WHERE id = $1 RETURNING id`,
+              [booking.job_id],
+            )
+          : await client.query(
+              `UPDATE jobs SET status = 'IN_PROGRESS', updated_at = NOW() WHERE id = $1 AND status = 'SCHEDULED' RETURNING id`,
+              [booking.job_id],
+            );
       if (jobResult.rowCount === 0) {
         const error = new Error(
           "Job status does not allow this booking transition",

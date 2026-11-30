@@ -72,32 +72,32 @@ const createConversation = async (userId, { jobId, participantId }) => {
       throw error;
     }
 
-    const conversationResult = jobId
-      ? await client.query(
-          `
-            INSERT INTO conversations (job_id, customer_id, worker_id)
-            VALUES ($1, $2, $3)
-            ON CONFLICT (job_id, customer_id, worker_id)
-            DO UPDATE SET updated_at = conversations.updated_at
-            RETURNING id, job_id AS "jobId", customer_id AS "customerId",
-              worker_id AS "workerId", created_at AS "createdAt",
-              updated_at AS "updatedAt"
-          `,
-          [jobId, customerId, workerId],
-        )
-      : await client.query(
-          `
-            INSERT INTO conversations (job_id, customer_id, worker_id)
-            VALUES (NULL, $1, $2)
-            ON CONFLICT (customer_id, worker_id) WHERE job_id IS NULL
-            DO UPDATE SET updated_at = conversations.updated_at
-            RETURNING id, job_id AS "jobId", customer_id AS "customerId",
-              worker_id AS "workerId", created_at AS "createdAt",
-              updated_at AS "updatedAt"
-          `,
-          [customerId, workerId],
-        );
-    const conversation = conversationResult.rows[0];
+    const insertResult = await client.query(
+      `
+        INSERT INTO conversations (job_id, customer_id, worker_id)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (customer_id, worker_id) DO NOTHING
+        RETURNING id, job_id AS "jobId", customer_id AS "customerId",
+          worker_id AS "workerId", created_at AS "createdAt",
+          updated_at AS "updatedAt"
+      `,
+      [jobId, customerId, workerId],
+    );
+    const isNewConversation = insertResult.rowCount > 0;
+    const conversation = isNewConversation
+      ? insertResult.rows[0]
+      : (
+          await client.query(
+            `
+              SELECT id, job_id AS "jobId", customer_id AS "customerId",
+                worker_id AS "workerId", created_at AS "createdAt",
+                updated_at AS "updatedAt"
+              FROM conversations
+              WHERE customer_id = $1 AND worker_id = $2
+            `,
+            [customerId, workerId],
+          )
+        ).rows[0];
 
     await client.query(
       `
@@ -109,7 +109,7 @@ const createConversation = async (userId, { jobId, participantId }) => {
     );
 
     await client.query("COMMIT");
-    return conversation;
+    return { conversation, isNewConversation };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
