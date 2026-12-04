@@ -46,7 +46,8 @@ const getPublicData = async () => {
         SELECT j.id, j.title, j.description,
           j.category_id AS "categoryId", c.name_en AS "categoryNameEn",
           c.name_si AS "categoryNameSi", c.slug AS "categorySlug",
-          j.district, j.city, j.preferred_date AS "preferredDate",
+          j.district, j.city, j.budget,
+          j.preferred_date AS "preferredDate",
           j.created_at AS "createdAt"
         FROM jobs j
         JOIN categories c ON c.id = j.category_id AND c.is_active = TRUE
@@ -119,6 +120,7 @@ const getCurrentUser = async (userId) => {
           SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
             b.customer_id AS "customerId", b.worker_id AS "workerId",
             worker.name AS "workerName", worker.phone AS "workerPhone",
+            b.budget, j.budget AS "jobBudget",
             b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
             b.end_time AS "endTime", b.description, b.status,
             CASE WHEN cancellation.id IS NULL THEN NULL ELSE jsonb_build_object(
@@ -227,6 +229,7 @@ const getCurrentUser = async (userId) => {
             SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
               b.customer_id AS "customerId", cu.name AS "customerName",
               cu.phone AS "customerPhone", b.worker_id AS "workerId",
+              b.budget, j.budget AS "jobBudget",
               b.scheduled_date AS "scheduledDate",
               b.start_time AS "startTime", b.end_time AS "endTime",
               b.description,

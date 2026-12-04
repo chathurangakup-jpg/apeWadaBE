@@ -403,6 +403,7 @@ Represents a service request created by a customer.
 | district         | VARCHAR(100) | NOT NULL    | Job district            |
 | city             | VARCHAR(100) | NULL        | Job city                |
 | venue            | TEXT         | NOT NULL    | Work location           |
+| budget           | NUMERIC(12,2) | NULL        | Customer's budget       |
 | preferred_date   | DATE         | NULL        | Customer preferred date |
 | status           | ENUM         | NOT NULL    | Job lifecycle state     |
 | approved_by      | UUID         | FK          | Admin                   |
@@ -511,6 +512,7 @@ Stores booking requests and the confirmed work arrangement after a customer sele
 | start_time     | TIME        | NULL        |
 | end_time       | TIME        | NULL        |
 | description    | TEXT        | NULL        |
+| budget         | NUMERIC(12,2) | NULL      |
 | status         | ENUM        | NOT NULL    |
 | confirmed_at   | TIMESTAMPTZ | NULL        |
 | created_at     | TIMESTAMPTZ | NOT NULL    |
@@ -527,6 +529,9 @@ CANCELLED
 ```
 
 At most one non-cancelled booking request can exist for each job and worker pair. A job can have requests for multiple workers while those requests are pending; once one is confirmed, the remaining pending requests are cancelled.
+
+New customer-created jobs and bookings require a positive budget with at most
+two decimal places. Existing records may retain a `NULL` budget.
 
 ---
 

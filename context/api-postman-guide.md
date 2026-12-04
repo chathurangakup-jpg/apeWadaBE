@@ -73,6 +73,7 @@ No authorization or body is required. The response shape is:
 ```
 
 `data.recentJobs` only includes jobs with status `OPEN`; in-progress and completed jobs are not returned.
+Each recent job includes the customer's `budget`.
 
 Only active categories, active approved workers with ratings, and recent OPEN jobs are included. The endpoint accepts no query parameters.
 
@@ -165,8 +166,8 @@ All routes require authentication. `GET /api/customer/getAllJobs` and `GET /api/
 | GET    | `/api/customer/getAllJobs`                 | List jobs with category, customer, and image details        |
 | GET    | `/api/customer/getJobById/:jobId`          | Get one job with category, customer, and image details      |
 | GET    | `/api/customer/jobs`                       | List jobs created by the authenticated customer             |
-| POST   | `/api/customer/jobs`                       | Create a job; initial status is PENDING_APPROVAL            |
-| PATCH  | `/api/customer/jobs/:id`                   | Update an owned pending job                                 |
+| POST   | `/api/customer/jobs`                       | Create a job with a customer budget; initial status is PENDING_APPROVAL |
+| PATCH  | `/api/customer/jobs/:id`                   | Update an owned pending job, including its budget            |
 | DELETE | `/api/customer/jobs/:id`                   | Remove an owned pending job                                 |
 | GET    | `/api/customer/jobs/:id/requests`          | List quotations for an owned job                            |
 | POST   | `/api/customer/bookings`                   | Request a booking with a worker; one active request per worker/job |
@@ -174,9 +175,9 @@ All routes require authentication. `GET /api/customer/getAllJobs` and `GET /api/
 | PATCH  | `/api/customer/bookings/:bookingId/cancel` | Cancel a confirmed/in-progress booking with a reason        |
 | POST   | `/api/customer/bookings/:bookingId/review` | Review the worker after a linked job is completed           |
 
-`GET /api/customer/getAllJobs` returns the jobs array in `data.jobs`. Each job includes category details, customer ID, name, email, avatar path, and images. Jobs with status `IN_PROGRESS` or `COMPLETED` are excluded from this list.
-Use `GET {{baseUrl}}/api/customer/getJobById/{{jobId}}` to retrieve one job by ID; the job object is returned in `data.job` with the customer's ID, name, email, and avatar path.
-Use `GET {{baseUrl}}/api/customer/jobs` with a CUSTOMER Bearer token to retrieve only that customer's created jobs in `data.jobs`, including all statuses and job images.
+`GET /api/customer/getAllJobs` returns the jobs array in `data.jobs`. Each job includes its `budget`, category details, customer ID, name, email, avatar path, and images. Jobs with status `IN_PROGRESS` or `COMPLETED` are excluded from this list. The admin job list also includes each job's `budget`.
+Use `GET {{baseUrl}}/api/customer/getJobById/{{jobId}}` to retrieve one job by ID; the job object is returned in `data.job` with its `budget`, customer ID, name, email, and avatar path.
+Use `GET {{baseUrl}}/api/customer/jobs` with a CUSTOMER Bearer token to retrieve only that customer's created jobs in `data.jobs`, including all statuses, budgets, and job images.
 
 ### Worker
 
@@ -412,17 +413,19 @@ Use `customerToken` and `categoryId`.
   "city": "Dehiwala",
   "venue": "45 Example Road, Dehiwala",
   "preferredDate": "2026-11-15",
+  "budget": 25000,
   "images": []
 }
 ```
 
-The new job starts as `PENDING_APPROVAL`. Save `data.job.id` as `jobId`.
+`budget` is required and must be positive, with at most two decimal places. The new job starts as `PENDING_APPROVAL`. Save `data.job.id` as `jobId`.
 
 Update a pending job with **PATCH** `{{baseUrl}}/api/customer/jobs/{{jobId}}`:
 
 ```json
 {
   "title": "Repair leaking kitchen pipe urgently",
+  "budget": 27500,
   "preferredDate": "2026-11-16",
   "images": []
 }
@@ -466,7 +469,7 @@ The worker can also retrieve their own quotation for the job using `workerToken`
 
 **GET** `{{baseUrl}}/api/worker/jobs/{{jobId}}/requests`
 
-The response uses the same `data.requests` shape as the customer endpoint, but only includes the authenticated worker's request. The array is empty if that worker has not submitted a quotation for the job.
+Both job-request GET endpoints include the customer's `jobBudget` with each quotation. The worker response uses the same `data.requests` shape as the customer endpoint, but only includes the authenticated worker's request. The array is empty if that worker has not submitted a quotation for the job.
 
 Update the worker's pending quotation with `PATCH` using `workerToken` and the same body as the submit request:
 
@@ -500,15 +503,16 @@ For a job-linked request, the customer can request different workers for the sam
   "scheduledDate": "2026-11-15",
   "startTime": "09:00",
   "endTime": "11:00",
+  "budget": 15000,
   "description": "The bathroom sink drain is leaking and needs repair."
 }
 ```
 
-Use `customerToken` to list the customer's booking requests and see whether each worker accepted or declined:
+`budget` is required and must be positive, with at most two decimal places. Use `customerToken` to list the customer's booking requests and see whether each worker accepted or declined:
 
 **GET** `{{baseUrl}}/api/customer/bookings`
 
-The response contains the customer's requests in `data.requests`, including booking status, worker details, job title (when job-linked), scheduled date/time, and the customer's `description`. Each item includes `reviewStatus`: `true` when the customer has submitted a review for that booking's job and worker, otherwise `false`. Pending requests are listed first; declined requests have status `CANCELLED`.
+The response contains the customer's requests in `data.requests`, including each booking's `budget`, status, worker details, job title (when job-linked), scheduled date/time, and the customer's `description`. Job-linked bookings also include `jobBudget`. Each item includes `reviewStatus`: `true` when the customer has submitted a review for that booking's job and worker, otherwise `false`. Pending requests are listed first; declined requests have status `CANCELLED`.
 
 For a direct booking request without a job, omit `jobId`; only one active direct request per customer and worker is allowed. A new request is allowed after the previous booking is `COMPLETED` or `CANCELLED`; requests are blocked while a booking is pending confirmation, confirmed, or in progress. For a job-linked request, the worker must have a pending quotation for the job. The job may be `OPEN` or already have another worker's pending booking request. Save `data.booking.id` as `bookingId`.
 
@@ -520,11 +524,12 @@ Direct booking request body (no `jobId`):
   "scheduledDate": "2026-11-20",
   "startTime": "13:00",
   "endTime": "17:00",
+  "budget": 18000,
   "description": "Please inspect and repair a leaking kitchen tap."
 }
 ```
 
-The worker receives a booking notification. To view booking requests, use `workerToken`:
+The worker receives a booking notification. The worker's booking-request list also includes each booking's `budget` and, for job-linked requests, `jobBudget`. The same budget fields are present in booking history on `/api/user/me` and `/api/worker/customers/:customerId`. To view booking requests, use `workerToken`:
 
 **GET** `{{baseUrl}}/api/worker/booking-requests`
 
@@ -714,7 +719,7 @@ Deactivate it with **DELETE** `{{baseUrl}}/api/notifications/push-tokens` and bo
 
 ## 4. Migrations and Scope Notes
 
-Apply database migrations in numeric order before testing the related APIs. Migration `006_create_job_requests_bookings.sql` defines the booking description for fresh databases; apply `014_add_booking_description.sql` to add it to existing databases. Other feature migrations include categories, worker profile records, availability/cancellations, conversations, direct conversations, notifications/push tokens, reviews (`011_create_reviews.sql`), active-booking uniqueness rules (`012_allow_booking_requests_for_multiple_workers.sql` and `013_allow_rebooking_after_terminal_booking.sql`), direct-booking reviews (`015_allow_reviews_for_direct_bookings.sql`), and one-conversation-per-customer-worker consolidation (`016_one_conversation_per_customer_worker.sql`).
+Apply database migrations in numeric order before testing the related APIs. Migration `006_create_job_requests_bookings.sql` defines the booking description for fresh databases; apply `014_add_booking_description.sql` to add it to existing databases. Other feature migrations include categories, worker profile records, availability/cancellations, conversations, direct conversations, notifications/push tokens, reviews (`011_create_reviews.sql`), active-booking uniqueness rules (`012_allow_booking_requests_for_multiple_workers.sql` and `013_allow_rebooking_after_terminal_booking.sql`), direct-booking reviews (`015_allow_reviews_for_direct_bookings.sql`), one-conversation-per-customer-worker consolidation (`016_one_conversation_per_customer_worker.sql`), and customer-set job and booking budgets (`017_add_customer_job_booking_budgets.sql`).
 
 Admin accounts must already exist; they cannot be registered through the public auth API. Admin approval routes require `adminToken`.
 

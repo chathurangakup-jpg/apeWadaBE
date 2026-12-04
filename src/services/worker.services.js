@@ -220,6 +220,7 @@ const getJobRequestsForWorker = async (workerId, jobId) => {
   const result = await pool.query(
     `
       SELECT jr.id, jr.job_id AS "jobId", jr.worker_id AS "workerId",
+        j.budget AS "jobBudget",
         u.name AS "workerName", u.avatar_path AS "workerAvatarPath",
         wp.bio AS "workerBio", wp.experience_years AS "experienceYears",
         wp.average_rating AS "averageRating", wp.review_count AS "reviewCount",
@@ -227,6 +228,7 @@ const getJobRequestsForWorker = async (workerId, jobId) => {
         jr.proposed_date AS "proposedDate", jr.status,
         jr.created_at AS "createdAt", jr.updated_at AS "updatedAt"
       FROM job_requests jr
+      JOIN jobs j ON j.id = jr.job_id
       JOIN users u ON u.id = jr.worker_id
       JOIN worker_profiles wp ON wp.user_id = jr.worker_id
       WHERE jr.job_id = $1 AND jr.worker_id = $2
@@ -354,6 +356,7 @@ const getBookingRequestsForWorker = async (workerId) => {
       SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
         b.customer_id AS "customerId", u.name AS "customerName",
         u.phone AS "customerPhone", b.worker_id AS "workerId",
+        b.budget, j.budget AS "jobBudget",
         b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
         b.end_time AS "endTime", b.description, b.status,
         b.confirmed_at AS "confirmedAt", b.created_at AS "createdAt",
@@ -415,6 +418,7 @@ const getBookingCustomerForWorker = async (workerId, customerId) => {
     `
       SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
         b.customer_id AS "customerId", b.worker_id AS "workerId",
+        b.budget, j.budget AS "jobBudget",
         b.scheduled_date AS "scheduledDate", b.start_time AS "startTime",
         b.end_time AS "endTime", b.description, b.status,
         CASE WHEN cancellation.id IS NULL THEN NULL ELSE jsonb_build_object(

@@ -7,7 +7,8 @@ const getJob = async (client, jobId) => {
       SELECT j.id, j.customer_id AS "customerId", j.title, j.description,
         j.category_id AS "categoryId", c.name_en AS "categoryNameEn",
         c.name_si AS "categoryNameSi", c.slug AS "categorySlug",
-        j.district, j.city, j.venue, j.preferred_date AS "preferredDate",
+        j.district, j.city, j.venue, j.budget,
+        j.preferred_date AS "preferredDate",
         j.status, j.approved_by AS "approvedBy", j.approved_at AS "approvedAt",
         j.rejection_reason AS "rejectionReason", j.created_at AS "createdAt",
         j.updated_at AS "updatedAt",
@@ -59,7 +60,8 @@ const getAllJobs = async () => {
     SELECT j.id, j.customer_id AS "customerId", j.title, j.description,
       j.category_id AS "categoryId", c.name_en AS "categoryNameEn",
       c.name_si AS "categoryNameSi", c.slug AS "categorySlug",
-      j.district, j.city, j.venue, j.preferred_date AS "preferredDate",
+      j.district, j.city, j.venue, j.budget,
+      j.preferred_date AS "preferredDate",
       j.status, j.approved_by AS "approvedBy", j.approved_at AS "approvedAt",
       j.rejection_reason AS "rejectionReason",
       j.created_at AS "createdAt", j.updated_at AS "updatedAt",
@@ -103,7 +105,8 @@ const getCustomerJobs = async (customerId) => {
       SELECT j.id, j.customer_id AS "customerId", j.title, j.description,
         j.category_id AS "categoryId", c.name_en AS "categoryNameEn",
         c.name_si AS "categoryNameSi", c.slug AS "categorySlug",
-        j.district, j.city, j.venue, j.preferred_date AS "preferredDate",
+        j.district, j.city, j.venue, j.budget,
+        j.preferred_date AS "preferredDate",
         j.status, j.approved_by AS "approvedBy", j.approved_at AS "approvedAt",
         j.rejection_reason AS "rejectionReason",
         j.created_at AS "createdAt", j.updated_at AS "updatedAt",
@@ -193,8 +196,8 @@ const createJob = async (customerId, payload) => {
     const result = await client.query(
       `
         INSERT INTO jobs
-          (customer_id, title, description, category_id, district, city, venue, preferred_date, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING_APPROVAL')
+          (customer_id, title, description, category_id, district, city, venue, preferred_date, budget, status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING_APPROVAL')
         RETURNING id
       `,
       [
@@ -206,6 +209,7 @@ const createJob = async (customerId, payload) => {
         payload.city ?? null,
         payload.venue,
         payload.preferredDate ?? null,
+        payload.budget,
       ],
     );
 
@@ -255,6 +259,7 @@ const updateJob = async (customerId, jobId, payload) => {
       district: "district",
       city: "city",
       venue: "venue",
+      budget: "budget",
       preferredDate: "preferred_date",
     };
     const updates = Object.entries(columnMap).filter(
@@ -325,6 +330,7 @@ const listJobRequests = async (customerId, jobId) => {
   const result = await pool.query(
     `
       SELECT jr.id, jr.job_id AS "jobId", jr.worker_id AS "workerId",
+        j.budget AS "jobBudget",
         u.name AS "workerName", u.avatar_path AS "workerAvatarPath",
         wp.bio AS "workerBio", wp.experience_years AS "experienceYears",
         wp.average_rating AS "averageRating", wp.review_count AS "reviewCount",
@@ -461,11 +467,12 @@ const createBookingRequest = async (customerId, payload) => {
 
     const result = await client.query(
       `
-        INSERT INTO bookings (job_id, customer_id, worker_id, scheduled_date, start_time, end_time, description, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING_CONFIRMATION')
+        INSERT INTO bookings (job_id, customer_id, worker_id, scheduled_date, start_time, end_time, description, budget, status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING_CONFIRMATION')
         RETURNING id, job_id AS "jobId", customer_id AS "customerId",
           worker_id AS "workerId", scheduled_date AS "scheduledDate",
-          start_time AS "startTime", end_time AS "endTime", description, status,
+          start_time AS "startTime", end_time AS "endTime", description,
+          budget, status,
           confirmed_at AS "confirmedAt", created_at AS "createdAt",
           updated_at AS "updatedAt"
       `,
@@ -477,6 +484,7 @@ const createBookingRequest = async (customerId, payload) => {
         payload.startTime,
         payload.endTime,
         payload.description,
+        payload.budget,
       ],
     );
 
@@ -507,6 +515,7 @@ const listCustomerBookingRequests = async (customerId) => {
   const result = await pool.query(
     `
       SELECT b.id, b.job_id AS "jobId", j.title AS "jobTitle",
+        b.budget, j.budget AS "jobBudget",
         b.customer_id AS "customerId", b.worker_id AS "workerId",
         worker.name AS "workerName", worker.phone AS "workerPhone",
         worker.avatar_path AS "workerAvatarPath",

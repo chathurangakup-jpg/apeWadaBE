@@ -7,6 +7,7 @@ const JOB_FIELDS = [
   "district",
   "city",
   "venue",
+  "budget",
   "preferredDate",
   "images",
 ];
@@ -15,6 +16,23 @@ const validationError = (message) => {
   const error = new Error(message);
   error.name = "ValidationError";
   return error;
+};
+
+const validateBudget = (value) => {
+  const stringValue =
+    typeof value === "string" ? value.trim() : String(value);
+  const budget = Number(value);
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    !/^\d{1,10}(\.\d{1,2})?$/.test(stringValue) ||
+    !Number.isFinite(budget) ||
+    budget <= 0
+  ) {
+    throw validationError(
+      "budget must be a positive amount up to 9999999999.99 with at most 2 decimal places",
+    );
+  }
+  return budget;
 };
 
 const validateJobId = (id) => {
@@ -157,6 +175,7 @@ const validateJobPayload = (body = {}, isUpdate = false) => {
       "categoryId",
       "district",
       "venue",
+      "budget",
     ]) {
       if (body[field] === undefined || body[field] === null) {
         throw validationError(`${field} is required`);
@@ -201,6 +220,10 @@ const validateJobPayload = (body = {}, isUpdate = false) => {
     }
   }
 
+  if (body.budget !== undefined) {
+    payload.budget = validateBudget(body.budget);
+  }
+
   if (Object.prototype.hasOwnProperty.call(body, "preferredDate")) {
     payload.preferredDate = validateDate(body.preferredDate, "preferredDate");
   }
@@ -224,6 +247,7 @@ const validateBookingPayload = (body = {}) => {
     "startTime",
     "endTime",
     "description",
+    "budget",
   ];
   const invalidFields = Object.keys(body).filter(
     (field) => !allowedFields.includes(field),
@@ -247,6 +271,7 @@ const validateBookingPayload = (body = {}) => {
     workerId: body.workerId,
     jobId: body.jobId ?? null,
     scheduledDate: validateDate(body.scheduledDate, "scheduledDate"),
+    budget: validateBudget(body.budget),
   };
   if (
     body.description !== undefined &&
