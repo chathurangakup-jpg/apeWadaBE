@@ -92,7 +92,7 @@ const getAllJobs = async () => {
     FROM jobs j
     JOIN categories c ON c.id = j.category_id
     JOIN users customer ON customer.id = j.customer_id
-    WHERE j.status NOT IN ('IN_PROGRESS', 'COMPLETED')
+    WHERE j.status = 'OPEN'
     ORDER BY j.created_at DESC
   `);
 

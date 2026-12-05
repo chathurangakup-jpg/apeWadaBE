@@ -72,7 +72,7 @@ No authorization or body is required. The response shape is:
 }
 ```
 
-`data.recentJobs` only includes jobs with status `OPEN`; in-progress and completed jobs are not returned.
+`data.recentJobs` only includes jobs with status `OPEN`; pending-approval, in-progress, completed, and other job statuses are not returned.
 Each recent job includes the customer's `budget`.
 
 Only active categories, active approved workers with ratings, and recent OPEN jobs are included. The endpoint accepts no query parameters.
@@ -175,7 +175,7 @@ All routes require authentication. `GET /api/customer/getAllJobs` and `GET /api/
 | PATCH  | `/api/customer/bookings/:bookingId/cancel` | Cancel a confirmed/in-progress booking with a reason        |
 | POST   | `/api/customer/bookings/:bookingId/review` | Review the worker after a linked job is completed           |
 
-`GET /api/customer/getAllJobs` returns the jobs array in `data.jobs`. Each job includes its `budget`, category details, customer ID, name, email, avatar path, and images. Jobs with status `IN_PROGRESS` or `COMPLETED` are excluded from this list. The admin job list also includes each job's `budget`.
+`GET /api/customer/getAllJobs` returns only jobs with status `OPEN` in `data.jobs`. Each job includes its `budget`, category details, customer ID, name, email, avatar path, and images. Pending-approval, in-progress, completed, and other job statuses are excluded. The admin job list also includes each job's `budget`.
 Use `GET {{baseUrl}}/api/customer/getJobById/{{jobId}}` to retrieve one job by ID; the job object is returned in `data.job` with its `budget`, customer ID, name, email, and avatar path.
 Use `GET {{baseUrl}}/api/customer/jobs` with a CUSTOMER Bearer token to retrieve only that customer's created jobs in `data.jobs`, including all statuses, budgets, and job images.
 
