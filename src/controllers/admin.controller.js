@@ -2,6 +2,7 @@ const {
   listCategories,
   createCategory,
   updateCategory,
+  deleteCategory,
   listAdminUsers,
   listAdminJobs,
   updateAdminUser,
@@ -105,6 +106,45 @@ const patchCategory = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update category",
+    });
+  }
+};
+
+const deleteCategoryHandler = async (req, res) => {
+  try {
+    const id = validateCategoryId(req.params.id);
+    const category = await deleteCategory(id);
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Category deleted successfully",
+    });
+  } catch (error) {
+    if (error.code === "23503") {
+      return res.status(409).json({
+        success: false,
+        message: "Category cannot be deleted because it is in use",
+      });
+    }
+
+    if (error.message === "INVALID_CATEGORY_ID") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid category ID is required",
+      });
+    }
+
+    console.error("Delete category error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete category",
     });
   }
 };
@@ -244,6 +284,7 @@ module.exports = {
   getCategories,
   postCategory,
   patchCategory,
+  deleteCategory: deleteCategoryHandler,
   patchJobApproval,
   patchWorkerApproval,
   getUsers,

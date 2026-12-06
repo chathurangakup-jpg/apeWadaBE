@@ -120,6 +120,7 @@ All routes require an authenticated ADMIN token.
 | GET    | `/api/admin/categories`                 | List categories                            |
 | POST   | `/api/admin/categories`                 | Create category                            |
 | PATCH  | `/api/admin/categories/:id`             | Update category fields                     |
+| DELETE | `/api/admin/categories/:id`             | Delete a category                          |
 | PATCH  | `/api/admin/jobs/:jobId/approval`       | Approve or reject a pending job            |
 | PATCH  | `/api/admin/workers/:workerId/approval` | Approve or reject a pending worker profile |
 | GET    | `/api/admin/users`                      | List registered customers and workers      |
@@ -330,6 +331,11 @@ Update an existing category with **PATCH** `{{baseUrl}}/api/admin/categories/{{c
   "isActive": true
 }
 ```
+
+Delete an existing category with **DELETE** `{{baseUrl}}/api/admin/categories/{{categoryId}}`.
+No request body is required. The category must not be used by workers or jobs; otherwise the API returns `409 Conflict`.
+
+List all categories with **GET** `{{baseUrl}}/api/admin/categories`. The response is returned in `data.categories`.
 
 ### 3.5 Approve the Worker
 

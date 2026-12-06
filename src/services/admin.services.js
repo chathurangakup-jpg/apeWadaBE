@@ -128,6 +128,17 @@ const updateCategory = async (id, payload) => {
   return result.rows[0] ? serializeCategory(result.rows[0]) : null;
 };
 
+const deleteCategory = async (id) => {
+  const result = await pool.query(
+    `DELETE FROM categories
+     WHERE id = $1
+     RETURNING id`,
+    [id],
+  );
+
+  return result.rows[0] || null;
+};
+
 const listAdminUsers = async (role) => {
   const result = await pool.query(
     `${ADMIN_USER_SELECT}
@@ -388,6 +399,7 @@ module.exports = {
   listCategories,
   createCategory,
   updateCategory,
+  deleteCategory,
   listAdminUsers,
   listAdminJobs,
   updateAdminUser,

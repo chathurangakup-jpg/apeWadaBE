@@ -4,6 +4,7 @@ const {
   getCategories,
   postCategory,
   patchCategory,
+  deleteCategory,
   patchJobApproval,
   patchWorkerApproval,
   getUsers,
@@ -28,6 +29,7 @@ router.use(auth, requireAdmin);
 router.get("/categories", getCategories);
 router.post("/categories", postCategory);
 router.patch("/categories/:id", patchCategory);
+router.delete("/categories/:id", deleteCategory);
 router.patch("/jobs/:jobId/approval", patchJobApproval);
 router.patch("/workers/:workerId/approval", patchWorkerApproval);
 router.get("/users", getUsers);
