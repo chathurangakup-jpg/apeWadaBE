@@ -23,6 +23,7 @@ Create a Postman environment with these variables:
 | `jobId`          | Job UUID                                                           |
 | `categoryId`     | Active category UUID                                               |
 | `bookingId`      | Booking UUID                                                       |
+| `reviewId`       | Review UUID                                                        |
 | `conversationId` | Conversation UUID                                                  |
 | `notificationId` | Notification UUID                                                  |
 
@@ -124,11 +125,106 @@ All routes require an authenticated ADMIN token.
 | PATCH  | `/api/admin/jobs/:jobId/approval`       | Approve or reject a pending job            |
 | PATCH  | `/api/admin/workers/:workerId/approval` | Approve or reject a pending worker profile |
 | GET    | `/api/admin/users`                      | List registered customers and workers      |
+| GET    | `/api/admin/customers/:customerId`     | View complete customer details             |
+| GET    | `/api/admin/workers`                    | List all workers                           |
+| GET    | `/api/admin/workers/:workerId`          | Get complete worker details                |
 | GET    | `/api/admin/getAllJobs`                 | List all jobs created by customers         |
+| GET    | `/api/admin/jobs/:jobId`                | View complete job details                  |
 | PATCH  | `/api/admin/users/:userId`              | Update account and profile details         |
+| GET    | `/api/admin/bookings`                   | List all booking requests and booking status history |
+| GET    | `/api/admin/bookings/:bookingId`         | View one booking with customer, worker, cancellation, and review data |
+| PATCH  | `/api/admin/bookings/:bookingId`         | Edit booking date, time, description, or budget |
+| DELETE | `/api/admin/bookings/:bookingId`         | Delete an eligible booking                 |
+| GET    | `/api/admin/reviews`                    | List all customer reviews                  |
+| GET    | `/api/admin/reviews/:reviewId`          | View one customer review                   |
+| PATCH  | `/api/admin/reviews/:reviewId`          | Edit a review rating and/or comment        |
+| DELETE | `/api/admin/reviews/:reviewId`          | Delete a customer review                   |
 
 Use `GET /api/admin/users?role=CUSTOMER` or `?role=WORKER` to filter the directory; omit `role` to list both. The response includes account details and a role-specific `profile`. Worker profiles include categories, experience, education, portfolio, approval/availability status, and rating totals. Password hashes are never returned.
 Use `GET {{baseUrl}}/api/admin/getAllJobs` with an ADMIN Bearer token to retrieve every customer-created job in `data.jobs`, including the customer's ID, name, email, avatar path, category, approval status, and images.
+Use `GET {{baseUrl}}/api/admin/customers/{{customerId}}` to retrieve one
+customer's account, profile, jobs, bookings, and reviews. Use
+`GET {{baseUrl}}/api/admin/jobs/{{jobId}}` to retrieve one complete job with
+its customer, images, worker quotations, bookings, cancellations, and reviews.
+Both endpoints require an ADMIN Bearer token and return `404 Not Found` when
+the customer or job does not exist.
+
+Customer details request:
+
+**GET** `{{baseUrl}}/api/admin/customers/{{customerId}}`
+
+No request body is required. The response is returned in `data.customer`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "customer": {
+      "id": "customer-uuid",
+      "role": "CUSTOMER",
+      "name": "Postman Customer",
+      "email": "postman.customer@example.com",
+      "phone": "+94770000001",
+      "preferredLanguage": "EN",
+      "avatarPath": null,
+      "isActive": true,
+      "profile": {
+        "address": "123 Main Street",
+        "district": "Colombo",
+        "city": "Dehiwala",
+        "venue": "My home"
+      },
+      "jobs": [],
+      "bookings": [],
+      "reviews": []
+    }
+  }
+}
+```
+
+Job details request:
+
+**GET** `{{baseUrl}}/api/admin/jobs/{{jobId}}`
+
+The response is returned in `data.job`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "job": {
+      "id": "job-uuid",
+      "customerId": "customer-uuid",
+      "title": "Repair kitchen sink",
+      "description": "Kitchen sink is leaking.",
+      "categoryId": "category-uuid",
+      "categoryNameEn": "Plumbing",
+      "categoryNameSi": "Plumbing",
+      "categorySlug": "plumbing",
+      "district": "Colombo",
+      "city": "Dehiwala",
+      "venue": "My home",
+      "budget": 30000,
+      "preferredDate": "2026-12-20",
+      "status": "OPEN",
+      "approvedBy": "admin-uuid",
+      "approvedAt": "2026-12-08T10:00:00.000Z",
+      "rejectionReason": null,
+      "customer": {
+        "id": "customer-uuid",
+        "name": "Postman Customer",
+        "email": "postman.customer@example.com",
+        "phone": "+94770000001",
+        "avatarPath": null
+      },
+      "images": [],
+      "requests": [],
+      "bookings": [],
+      "reviews": []
+    }
+  }
+}
+```
 
 Update a user with **PATCH** `{{baseUrl}}/api/admin/users/{{userId}}`. Only fields appropriate for that account role are accepted. Supported account fields are `name`, `email`, `phone`, `preferredLanguage`, and `isActive`; customer profile fields are `address`, `district`, `city`, and `venue`; worker scalar profile fields are `bio`, `experienceYears`, `educationSummary`, `district`, `city`, and `venue`.
 
@@ -157,6 +253,101 @@ Worker example:
 ```
 
 Approval decisions must use the existing worker/job approval endpoints. This update API does not change roles, passwords, worker approval, or cached ratings. Duplicate email/phone values return `409 Conflict`.
+
+Admin booking management uses the complete booking lifecycle:
+`PENDING_CONFIRMATION`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, and
+`CANCELLED`. `GET /api/admin/bookings` returns every booking, including
+customer/worker details, linked job details, cancellation information, and
+the linked review when one exists. The booking update endpoint edits only
+schedule/details (`scheduledDate`, `startTime`, `endTime`, `description`, and
+`budget`); worker accept/reject and work-status transitions remain on the
+worker endpoints. A booking can be deleted only when it has no review or
+cancellation record and is in `PENDING_CONFIRMATION` or `CANCELLED` status.
+
+Edit a booking with **PATCH** `{{baseUrl}}/api/admin/bookings/{{bookingId}}`:
+
+```json
+{
+  "scheduledDate": "2026-12-20",
+  "startTime": "09:00",
+  "endTime": "12:00",
+  "description": "Admin-adjusted appointment details",
+  "budget": 25000
+}
+```
+
+List all bookings:
+
+**GET** `{{baseUrl}}/api/admin/bookings`
+
+Get one booking:
+
+**GET** `{{baseUrl}}/api/admin/bookings/{{bookingId}}`
+
+No request body is required. A successful response is returned in
+`data.booking`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "booking": {
+      "id": "booking-uuid",
+      "jobId": "job-uuid",
+      "jobTitle": "Repair kitchen sink",
+      "customerId": "customer-uuid",
+      "customerName": "Postman Customer",
+      "customerEmail": "postman.customer@example.com",
+      "customerPhone": "+94770000001",
+      "workerId": "worker-uuid",
+      "workerName": "Postman Worker",
+      "workerEmail": "postman.worker@example.com",
+      "workerPhone": "+94770000002",
+      "budget": 25000,
+      "jobBudget": 30000,
+      "scheduledDate": "2026-12-20",
+      "startTime": "09:00:00",
+      "endTime": "12:00:00",
+      "description": "Repair the kitchen sink",
+      "status": "CONFIRMED",
+      "confirmedAt": "2026-12-08T10:30:00.000Z",
+      "createdAt": "2026-12-08T09:00:00.000Z",
+      "updatedAt": "2026-12-08T10:30:00.000Z",
+      "cancellation": null,
+      "review": null
+    }
+  }
+}
+```
+
+`cancellation` contains `id`, `cancelledBy`, `cancelledByRole`, `reason`,
+and `cancelledAt` when the booking was cancelled. `review` contains the
+review `id`, `rating`, `comment`, `createdAt`, and `updatedAt` when a review
+exists. If the booking does not have a linked job, `jobId`, `jobTitle`, and
+`jobBudget` are `null`. A missing booking returns `404 Not Found`.
+
+Delete an eligible booking:
+
+**DELETE** `{{baseUrl}}/api/admin/bookings/{{bookingId}}`
+
+Admin review management recalculates the worker's `averageRating` and
+`reviewCount` after every edit or deletion. Update either field, or both, with
+**PATCH** `{{baseUrl}}/api/admin/reviews/{{reviewId}}`:
+
+```json
+{
+  "rating": 4,
+  "comment": "Updated by administrator after moderation."
+}
+```
+
+List, inspect, or delete reviews with:
+
+```text
+GET    {{baseUrl}}/api/admin/reviews
+GET    {{baseUrl}}/api/admin/reviews/{{reviewId}}
+DELETE {{baseUrl}}/api/admin/reviews/{{reviewId}}
+```
 
 ### Customer
 
@@ -337,7 +528,15 @@ No request body is required. The category must not be used by workers or jobs; o
 
 List all categories with **GET** `{{baseUrl}}/api/admin/categories`. The response is returned in `data.categories`.
 
-### 3.5 Approve the Worker
+### 3.5 Get Complete Worker Details as Admin
+
+Use `adminToken` and a worker UUID. To list worker accounts first, use **GET** `{{baseUrl}}/api/admin/workers` and save a worker's `data.workers[].id`.
+
+**GET** `{{baseUrl}}/api/admin/workers/{{workerId}}`
+
+The response is returned in `data.worker` and includes the worker account and profile, categories, experiences, education, portfolio, reviews, job requests, bookings, booking dates, and availability entries. This endpoint can return workers in any account or approval state.
+
+### 3.6 Approve the Worker
 
 Use `adminToken` and the saved `workerId`.
 
@@ -358,7 +557,7 @@ Optional rejection example:
 }
 ```
 
-### 3.6 Update the Worker Profile
+### 3.7 Update the Worker Profile
 
 Use `workerToken`.
 
@@ -404,7 +603,7 @@ Use `workerToken`.
 
 Each supplied collection array replaces that collection. Omit an array to preserve its current rows; send `[]` to clear it.
 
-### 3.7 Create a Customer Job
+### 3.8 Create a Customer Job
 
 Use `customerToken` and `categoryId`.
 
@@ -439,7 +638,7 @@ Update a pending job with **PATCH** `{{baseUrl}}/api/customer/jobs/{{jobId}}`:
 
 Delete is supported only while the job is pending approval: **DELETE** `{{baseUrl}}/api/customer/jobs/{{jobId}}`. Run this only on a disposable test job because it removes the pending job and its image metadata.
 
-### 3.8 Approve the Job
+### 3.9 Approve the Job
 
 Use `adminToken`.
 
@@ -453,7 +652,7 @@ Use `adminToken`.
 
 The job becomes `OPEN`; approved workers can now submit quotations.
 
-### 3.9 Worker Submits a Quotation
+### 3.10 Worker Submits a Quotation
 
 Use `workerToken`.
 
@@ -495,7 +694,7 @@ Withdraw the worker's pending quotation with `DELETE`:
 
 The API marks it `WITHDRAWN` rather than physically removing the record. Withdrawn requests are omitted from both the worker and customer quotation lists, and the worker can resubmit later. Only pending quotations for jobs still `OPEN` can be edited or withdrawn; selected or otherwise inactive requests cannot be changed.
 
-### 3.10 Customer Requests a Booking
+### 3.11 Customer Requests a Booking
 
 Use `customerToken` and `workerId`. Both `startTime` and `endTime` are required for every booking request.
 For a job-linked request, the customer can request different workers for the same job, but only one active request per worker. The same worker can be requested again after declining. Once a worker accepts, other pending requests for that job are cancelled.
@@ -539,7 +738,7 @@ The worker receives a booking notification. The worker's booking-request list al
 
 **GET** `{{baseUrl}}/api/worker/booking-requests`
 
-### 3.11 Worker Confirms or Rejects the Booking Request
+### 3.12 Worker Confirms or Rejects the Booking Request
 
 Use `workerToken` to accept:
 
@@ -564,7 +763,7 @@ To reject a still-pending booking request, send only:
 }
 ```
 
-### 3.12 Complete Work and Review the Worker
+### 3.13 Complete Work and Review the Worker
 
 After accepting a booking, the worker marks the work in progress and then completed. Use `workerToken` for both requests:
 
@@ -599,7 +798,7 @@ After completion, the customer can submit one review for the worker using `custo
 
 `rating` must be an integer from 1 to 5. `comment` is optional and can be up to 3000 characters. The booking determines the customer, worker, and optional job; those IDs are not accepted in the request body. Any completed booking can be reviewed, including a direct booking without a job. Each job can be reviewed once, and each direct booking can be reviewed once. The response includes the saved review plus the worker's refreshed `averageRating` and `reviewCount`.
 
-### 3.13 Cancel a Confirmed Booking
+### 3.14 Cancel a Confirmed Booking
 
 Cancellation is separate from rejecting a pending request. It requires a reason and can be called by the booking's customer or worker.
 
@@ -619,7 +818,7 @@ Body for either:
 }
 ```
 
-### 3.14 Set Worker Availability
+### 3.15 Set Worker Availability
 
 Use `workerToken`.
 
@@ -664,7 +863,7 @@ Set it back to `"UNAVAILABLE"` when the worker should no longer be shown as avai
 }
 ```
 
-### 3.15 Start a Text Conversation
+### 3.16 Start a Text Conversation
 
 Use either the customer or worker token. The other account must be the participant, and the worker must be approved. `jobId` is optional; if supplied, it must belong to the customer and be in an eligible state. There is one conversation per customer-worker pair, whether or not a job is supplied; existing conversations are reused and keep their original job context.
 
@@ -690,7 +889,7 @@ Send a text message:
 
 Read messages with **GET** `{{baseUrl}}/api/conversations/{{conversationId}}/messages?limit=50`; mark incoming messages read with **PATCH** `{{baseUrl}}/api/conversations/{{conversationId}}/read`.
 
-### 3.16 Notifications and Push Tokens
+### 3.17 Notifications and Push Tokens
 
 List the current user's notifications:
 

@@ -4,8 +4,19 @@ const {
   updateCategory,
   deleteCategory,
   listAdminUsers,
+  getAdminCustomerById,
+  getAdminJobById,
+  getAdminWorkerById,
   listAdminJobs,
   updateAdminUser,
+  listAdminBookings,
+  getAdminBooking,
+  updateAdminBooking,
+  deleteAdminBooking,
+  listAdminReviews,
+  getAdminReview,
+  updateAdminReview,
+  deleteAdminReview,
 } = require("../services/admin.services");
 const {
   validateCategoryId,
@@ -14,6 +25,8 @@ const {
   validateApprovalPayload,
   validateAdminUsersQuery,
   validateAdminUserPayload,
+  validateAdminBookingPayload,
+  validateAdminReviewPayload,
 } = require("../validators/admin.validator");
 const {
   approveJobAndNotify,
@@ -223,6 +236,83 @@ const getUsers = async (req, res) => {
   }
 };
 
+const getWorkers = async (_req, res) => {
+  try {
+    const workers = await listAdminUsers("WORKER");
+    return res.status(200).json({ success: true, data: { workers } });
+  } catch (error) {
+    console.error("List admin workers error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load workers",
+    });
+  }
+};
+
+const getCustomerDetails = async (req, res) => {
+  try {
+    const customerId = validateAdminEntityId(
+      req.params.customerId,
+      "customerId",
+    );
+    const customer = await getAdminCustomerById(customerId);
+    if (!customer) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Customer not found" });
+    }
+    return res.status(200).json({ success: true, data: { customer } });
+  } catch (error) {
+    return handleAdminManagementError(
+      error,
+      res,
+      "Failed to load customer details",
+    );
+  }
+};
+
+const getWorkerDetails = async (req, res) => {
+  try {
+    const workerId = validateAdminEntityId(req.params.workerId, "workerId");
+    const worker = await getAdminWorkerById(workerId);
+
+    if (!worker) {
+      return res.status(404).json({
+        success: false,
+        message: "Worker not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: { worker },
+    });
+  } catch (error) {
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+
+    console.error("Get admin worker details error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load worker details",
+    });
+  }
+};
+
+const getJobDetails = async (req, res) => {
+  try {
+    const jobId = validateAdminEntityId(req.params.jobId, "jobId");
+    const job = await getAdminJobById(jobId);
+    if (!job) {
+      return res.status(404).json({ success: false, message: "Job not found" });
+    }
+    return res.status(200).json({ success: true, data: { job } });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to load job details");
+  }
+};
+
 const getAllJobs = async (_req, res) => {
   try {
     const jobs = await listAdminJobs();
@@ -272,9 +362,146 @@ const patchUser = async (req, res) => {
   }
 };
 
+const getBookings = async (_req, res) => {
+  try {
+    const bookings = await listAdminBookings();
+    return res.status(200).json({ success: true, data: { bookings } });
+  } catch (error) {
+    console.error("List admin bookings error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load bookings",
+    });
+  }
+};
+
+const getBooking = async (req, res) => {
+  try {
+    const bookingId = validateAdminEntityId(req.params.bookingId, "bookingId");
+    const booking = await getAdminBooking(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    return res.status(200).json({ success: true, data: { booking } });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to load booking");
+  }
+};
+
+const patchBooking = async (req, res) => {
+  try {
+    const bookingId = validateAdminEntityId(req.params.bookingId, "bookingId");
+    const payload = validateAdminBookingPayload(req.body);
+    const booking = await updateAdminBooking(bookingId, payload);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Booking updated successfully",
+      data: { booking },
+    });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to update booking");
+  }
+};
+
+const deleteBooking = async (req, res) => {
+  try {
+    const bookingId = validateAdminEntityId(req.params.bookingId, "bookingId");
+    const booking = await deleteAdminBooking(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Booking deleted successfully",
+    });
+  } catch (error) {
+    if (error.code === "BOOKING_NOT_DELETABLE") {
+      return res.status(409).json({ success: false, message: error.message });
+    }
+    return handleAdminManagementError(error, res, "Failed to delete booking");
+  }
+};
+
+const getReviews = async (_req, res) => {
+  try {
+    const reviews = await listAdminReviews();
+    return res.status(200).json({ success: true, data: { reviews } });
+  } catch (error) {
+    console.error("List admin reviews error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load reviews",
+    });
+  }
+};
+
+const getReview = async (req, res) => {
+  try {
+    const reviewId = validateAdminEntityId(req.params.reviewId, "reviewId");
+    const review = await getAdminReview(reviewId);
+    if (!review) {
+      return res.status(404).json({ success: false, message: "Review not found" });
+    }
+    return res.status(200).json({ success: true, data: { review } });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to load review");
+  }
+};
+
+const patchReview = async (req, res) => {
+  try {
+    const reviewId = validateAdminEntityId(req.params.reviewId, "reviewId");
+    const payload = validateAdminReviewPayload(req.body);
+    const review = await updateAdminReview(reviewId, payload);
+    if (!review) {
+      return res.status(404).json({ success: false, message: "Review not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Review updated successfully",
+      data: { review },
+    });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to update review");
+  }
+};
+
+const deleteReview = async (req, res) => {
+  try {
+    const reviewId = validateAdminEntityId(req.params.reviewId, "reviewId");
+    const review = await deleteAdminReview(reviewId);
+    if (!review) {
+      return res.status(404).json({ success: false, message: "Review not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Review deleted successfully",
+    });
+  } catch (error) {
+    return handleAdminManagementError(error, res, "Failed to delete review");
+  }
+};
+
 const handleApprovalError = (error, res, fallbackMessage) => {
   if (error.name === "ValidationError") {
     return res.status(400).json({ success: false, message: error.message });
+  }
+  console.error(`${fallbackMessage}:`, error);
+  return res.status(500).json({ success: false, message: fallbackMessage });
+};
+
+const handleAdminManagementError = (error, res, fallbackMessage) => {
+  if (error.name === "ValidationError") {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+  if (error.code === "23514") {
+    return res.status(400).json({
+      success: false,
+      message: "The booking data violates a database constraint",
+    });
   }
   console.error(`${fallbackMessage}:`, error);
   return res.status(500).json({ success: false, message: fallbackMessage });
@@ -288,6 +515,18 @@ module.exports = {
   patchJobApproval,
   patchWorkerApproval,
   getUsers,
+  getWorkers,
+  getCustomerDetails,
+  getWorkerDetails,
+  getJobDetails,
   getAllJobs,
   patchUser,
+  getBookings,
+  getBooking,
+  patchBooking,
+  deleteBooking,
+  getReviews,
+  getReview,
+  patchReview,
+  deleteReview,
 };

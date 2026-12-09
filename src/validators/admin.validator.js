@@ -246,6 +246,126 @@ const validateAdminUserPayload = (body = {}) => {
   return payload;
 };
 
+const validateAdminBookingPayload = (body = {}) => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw validationError("Request body must be a JSON object");
+  }
+
+  const allowedFields = [
+    "scheduledDate",
+    "startTime",
+    "endTime",
+    "description",
+    "budget",
+  ];
+  const invalidFields = Object.keys(body).filter(
+    (field) => !allowedFields.includes(field),
+  );
+  if (invalidFields.length > 0) {
+    throw validationError(`Unsupported booking fields: ${invalidFields.join(", ")}`);
+  }
+  if (Object.keys(body).length === 0) {
+    throw validationError("At least one booking field is required");
+  }
+
+  const payload = {};
+  if (body.scheduledDate !== undefined) {
+    if (
+      typeof body.scheduledDate !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(body.scheduledDate)
+    ) {
+      throw validationError("scheduledDate must use YYYY-MM-DD format");
+    }
+    payload.scheduledDate = body.scheduledDate;
+  }
+
+  for (const field of ["startTime", "endTime"]) {
+    if (body[field] === undefined) continue;
+    if (
+      body[field] !== null &&
+      (typeof body[field] !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body[field]))
+    ) {
+      throw validationError(`${field} must use HH:MM or HH:MM:SS format or null`);
+    }
+    payload[field] = body[field];
+  }
+
+  if (
+    payload.startTime !== undefined &&
+    payload.endTime !== undefined &&
+    payload.startTime !== null &&
+    payload.endTime !== null &&
+    payload.startTime >= payload.endTime
+  ) {
+    throw validationError("endTime must be later than startTime");
+  }
+
+  if (body.description !== undefined) {
+    if (
+      body.description !== null &&
+      (typeof body.description !== "string" || body.description.length > 2000)
+    ) {
+      throw validationError("description must be a string up to 2000 characters or null");
+    }
+    payload.description =
+      body.description === null ? null : body.description.trim() || null;
+  }
+
+  if (body.budget !== undefined) {
+    const stringValue =
+      typeof body.budget === "string" ? body.budget.trim() : String(body.budget);
+    const budget = Number(body.budget);
+    if (
+      (typeof body.budget !== "number" && typeof body.budget !== "string") ||
+      !/^\d{1,10}(\.\d{1,2})?$/.test(stringValue) ||
+      !Number.isFinite(budget) ||
+      budget <= 0
+    ) {
+      throw validationError(
+        "budget must be a positive amount up to 9999999999.99 with at most 2 decimal places",
+      );
+    }
+    payload.budget = budget;
+  }
+
+  return payload;
+};
+
+const validateAdminReviewPayload = (body = {}) => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw validationError("Request body must be a JSON object");
+  }
+  const allowedFields = ["rating", "comment"];
+  const invalidFields = Object.keys(body).filter(
+    (field) => !allowedFields.includes(field),
+  );
+  if (invalidFields.length > 0) {
+    throw validationError(`Unsupported review fields: ${invalidFields.join(", ")}`);
+  }
+  if (Object.keys(body).length === 0) {
+    throw validationError("At least one review field is required");
+  }
+  const payload = {};
+  if (body.rating !== undefined) {
+    if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) {
+      throw validationError("rating must be an integer from 1 to 5");
+    }
+    payload.rating = body.rating;
+  }
+  if (body.comment !== undefined) {
+    if (
+      body.comment !== null &&
+      (typeof body.comment !== "string" || body.comment.length > 3000)
+    ) {
+      throw validationError("comment must be a string up to 3000 characters or null");
+    }
+    payload.comment =
+      body.comment === null ? null : body.comment.trim() || null;
+  }
+  return payload;
+};
+
 module.exports = {
   validateCategoryId,
   validateCategoryPayload,
@@ -253,4 +373,6 @@ module.exports = {
   validateApprovalPayload,
   validateAdminUsersQuery,
   validateAdminUserPayload,
+  validateAdminBookingPayload,
+  validateAdminReviewPayload,
 };
